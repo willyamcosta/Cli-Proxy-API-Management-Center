@@ -59,9 +59,11 @@ export function CodexAccountCard(props: Props) {
                   : inactiveReason || t('codex_accounts.inactive')}
           </p>
         </div>
-        <span className={styles.summary}>
-          {t('codex_accounts.enabled_count', { enabled: enabledCount, total: workspaces.length })}
-        </span>
+        {workspaces.length > 0 && (
+          <span className={styles.summary}>
+            {t('codex_accounts.enabled_count', { enabled: enabledCount, total: workspaces.length })}
+          </span>
+        )}
       </div>
 
       {needsAnswer && <Button size="sm" onClick={props.onAnswer}>{t('codex_accounts.continue_sign_in')}</Button>}

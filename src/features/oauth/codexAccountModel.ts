@@ -56,6 +56,7 @@ export function accountWorkspaces(
       id: workspace.id,
       label: workspace.name || workspace.kind || workspace.id,
       kind: workspace.kind,
+      plan: workspace.plan_type || undefined,
     });
   }
   for (const file of matching) {
