@@ -20,8 +20,9 @@ export function CodexAccounts({ onAvailabilityChange, addRequest = 0 }:
   { onAvailabilityChange?: (available: boolean) => void; addRequest?: number }) {
   const { t } = useTranslation();
   const [error, setError] = useState('');
+  const [catalogError, setCatalogError] = useState('');
   const { available, accounts, details, credentials, setCredentials, background,
-    backgroundAccounts, quotas, loading, load } = useCodexAccountCatalog(setError, onAvailabilityChange);
+    backgroundAccounts, quotas, loading, load } = useCodexAccountCatalog(setCatalogError, onAvailabilityChange);
   const [operation, setOperation] = useState<AccountOperation | null>(null);
   const [email, setEmail] = useState('');
   const [workspace, setWorkspace] = useState('');
@@ -449,9 +450,9 @@ export function CodexAccounts({ onAvailabilityChange, addRequest = 0 }:
           </Button>}
         </div>
       </div>
-      {error && !operation && !deleteEmail && !totp && (
+      {(error || catalogError) && !operation && !deleteEmail && !totp && (
         <p className={styles.error} role="alert">
-          {error}
+          {error || catalogError}
         </p>
       )}
       {loading && !accounts.length ? <p>{t('common.loading')}</p> : null}
