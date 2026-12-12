@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { Modal } from '@/components/ui/Modal';
 import { authFilesApi, pluginsApi } from '@/services/api';
 import {
   codexAutologinApi,
@@ -15,11 +13,16 @@ import { apiClient } from '@/services/api/client';
 import type { AuthFileItem } from '@/types/authFile';
 import { fileNeedsRecoverySignIn } from '@/features/authFiles/recoveryValue';
 import { getErrorMessage } from '@/utils/helpers';
-import { accountWorkspaces, codexCredentialWorkspaceID, type AccountDetails } from '../codexAccountModel';
+import {
+  accountWorkspaces,
+  codexCredentialWorkspaceID,
+  type AccountDetails,
+} from '../codexAccountModel';
 import { CodexAccountCard } from './CodexAccountCard';
+import { CodexAccountAuxDialogs } from './CodexAccountAuxDialogs';
+import { CodexOperationDialog, type AccountOperation } from './CodexOperationDialog';
+import { useTotpCountdown } from './useTotpCountdown';
 import styles from './CodexAccounts.module.scss';
-
-type AccountOperation = 'add' | 'login' | 'status' | 'password' | 'enroll';
 
 export function CodexAccounts() {
   const { t } = useTranslation();
@@ -38,7 +41,7 @@ export function CodexAccounts() {
   const [answer, setAnswer] = useState('');
   const [busy, setBusy] = useState(false);
   const [deleteEmail, setDeleteEmail] = useState('');
-  const [totp, setTotp] = useState<{ email: string; code: string; remaining: number } | null>(null);
+  const [totp, setTotp] = useTotpCountdown();
   const revision = useRef(apiClient.getConnectionRevision());
   const checked = useRef(new Set<string>());
   const recoveryTried = useRef(new Set<string>());
@@ -92,50 +95,59 @@ export function CodexAccounts() {
     }
   }, [t]);
 
-  const finishChallenge = useCallback(async (next: ChallengeSnapshot) => {
-    if (next.state !== 'done') {
-      setChallenge(next);
-      return;
-    }
-    if (operation === 'add') {
-      let targets: string[];
-      try {
-        const discovered = await codexAutologinApi.workspaces(email);
-        targets = discovered.workspaces.map((item) => item.id).filter(Boolean);
-        if (!targets.length) throw new Error(t('codex_accounts.workspace_discovery_failed'));
-      } catch {
-        setError(t('codex_accounts.workspace_discovery_failed'));
+  const finishChallenge = useCallback(
+    async (next: ChallengeSnapshot) => {
+      if (next.state !== 'done') {
         setChallenge(next);
-        void load();
         return;
       }
-      queuedWorkspaces.current = targets.slice(1);
-      setOperation('login');
-      try {
-        setChallenge(await codexAutologinApi.start({ action: 'login', email, workspace: targets[0] }));
-      } catch (cause) {
-        setError(getErrorMessage(cause, t('codex_accounts.challenge_error')));
-        setChallenge(next);
-        void load();
+      if (operation === 'add') {
+        let targets: string[];
+        try {
+          const discovered = await codexAutologinApi.workspaces(email);
+          targets = discovered.workspaces.map((item) => item.id).filter(Boolean);
+          if (!targets.length) throw new Error(t('codex_accounts.workspace_discovery_failed'));
+        } catch {
+          setError(t('codex_accounts.workspace_discovery_failed'));
+          setChallenge(next);
+          void load();
+          return;
+        }
+        queuedWorkspaces.current = targets.slice(1);
+        setOperation('login');
+        try {
+          setChallenge(
+            await codexAutologinApi.start({ action: 'login', email, workspace: targets[0] })
+          );
+        } catch (cause) {
+          setError(getErrorMessage(cause, t('codex_accounts.challenge_error')));
+          setChallenge(next);
+          void load();
+        }
+        return;
       }
-      return;
-    }
-    if (operation === 'login' && queuedWorkspaces.current.length) {
-      const target = queuedWorkspaces.current[0];
-      try {
-        const following = await codexAutologinApi.start({ action: 'login', email, workspace: target });
-        queuedWorkspaces.current.shift();
-        setChallenge(following);
-      } catch (cause) {
-        setError(getErrorMessage(cause, t('codex_accounts.challenge_error')));
-        setChallenge(next);
-        void load();
+      if (operation === 'login' && queuedWorkspaces.current.length) {
+        const target = queuedWorkspaces.current[0];
+        try {
+          const following = await codexAutologinApi.start({
+            action: 'login',
+            email,
+            workspace: target,
+          });
+          queuedWorkspaces.current.shift();
+          setChallenge(following);
+        } catch (cause) {
+          setError(getErrorMessage(cause, t('codex_accounts.challenge_error')));
+          setChallenge(next);
+          void load();
+        }
+        return;
       }
-      return;
-    }
-    setChallenge(next);
-    void load();
-  }, [email, load, operation, t]);
+      setChallenge(next);
+      void load();
+    },
+    [email, load, operation, t]
+  );
 
   useEffect(() => {
     void load();
@@ -150,17 +162,29 @@ export function CodexAccounts() {
     for (const account of accounts) {
       if (['running', 'waiting'].includes(automatic[account.email]?.state ?? '')) continue;
       if (details[account.email]?.status?.active) {
-        const expired = accountWorkspaces(account, details[account.email]?.workspaces, credentials)
-          .find((item) => item.credential && codexCredentialWorkspaceID(item.credential)
-            && String(item.credential.authIndex ?? '').trim()
-            && fileNeedsRecoverySignIn(item.credential));
+        const expired = accountWorkspaces(
+          account,
+          details[account.email]?.workspaces,
+          credentials
+        ).find(
+          (item) =>
+            item.credential &&
+            codexCredentialWorkspaceID(item.credential) &&
+            String(item.credential.authIndex ?? '').trim() &&
+            fileNeedsRecoverySignIn(item.credential)
+        );
         if (!expired?.credential) continue;
         const key = `${account.email}:${expired.credential.name}`;
         if (recoveryTried.current.has(key)) continue;
         recoveryTried.current.add(key);
-        void codexAutologinApi.start({ action: 'login', email: account.email,
-          workspace: expired.id, fresh_session: true,
-          target_auth_index: String(expired.credential.authIndex) })
+        void codexAutologinApi
+          .start({
+            action: 'login',
+            email: account.email,
+            workspace: expired.id,
+            fresh_session: true,
+            target_auth_index: String(expired.credential.authIndex),
+          })
           .then((next) => {
             if (currentRevision === revision.current)
               setAutomatic((current) => ({ ...current, [account.email]: next }));
@@ -168,16 +192,23 @@ export function CodexAccounts() {
           })
           .catch(() => {
             if (currentRevision !== revision.current) return;
-            setAutomatic((current) => ({ ...current, [account.email]: {
-              id: '', action: 'login', email: account.email,
-              state: 'error', error_code: 'credential_refresh_failed',
-            } }));
+            setAutomatic((current) => ({
+              ...current,
+              [account.email]: {
+                id: '',
+                action: 'login',
+                email: account.email,
+                state: 'error',
+                error_code: 'credential_refresh_failed',
+              },
+            }));
           });
         continue;
       }
       if (checked.current.has(account.email)) continue;
       checked.current.add(account.email);
-      void codexAutologinApi.start({ action: 'status', email: account.email })
+      void codexAutologinApi
+        .start({ action: 'status', email: account.email })
         .then((next) => {
           if (currentRevision === revision.current)
             setAutomatic((current) => ({ ...current, [account.email]: next }));
@@ -187,8 +218,13 @@ export function CodexAccounts() {
           if (currentRevision !== revision.current) return;
           setAutomatic((current) => ({
             ...current,
-            [account.email]: { id: '', action: 'status', email: account.email,
-              state: 'error', error_code: 'status_check_failed' },
+            [account.email]: {
+              id: '',
+              action: 'status',
+              email: account.email,
+              state: 'error',
+              error_code: 'status_check_failed',
+            },
           }));
         });
     }
@@ -200,7 +236,8 @@ export function CodexAccounts() {
     const currentRevision = revision.current;
     const timer = window.setTimeout(() => {
       for (const item of running) {
-        void codexAutologinApi.challenge(item.id)
+        void codexAutologinApi
+          .challenge(item.id)
           .then((next) => {
             if (currentRevision !== revision.current) return;
             setAutomatic((current) => ({ ...current, [next.email]: next }));
@@ -208,10 +245,15 @@ export function CodexAccounts() {
           })
           .catch(() => {
             if (currentRevision !== revision.current) return;
-            setAutomatic((current) => ({ ...current, [item.email]: {
-              ...item, state: 'error', error_code: item.action === 'login'
-                ? 'credential_refresh_failed' : 'status_check_failed',
-            } }));
+            setAutomatic((current) => ({
+              ...current,
+              [item.email]: {
+                ...item,
+                state: 'error',
+                error_code:
+                  item.action === 'login' ? 'credential_refresh_failed' : 'status_check_failed',
+              },
+            }));
           });
       }
     }, 750);
@@ -231,16 +273,6 @@ export function CodexAccounts() {
     }, 750);
     return () => window.clearTimeout(timer);
   }, [challenge, finishChallenge, t]);
-
-  useEffect(() => {
-    if (!totp || totp.remaining === 0) return;
-    const timer = window.setTimeout(() => {
-      setTotp((current) =>
-        current ? { ...current, remaining: Math.max(0, current.remaining - 1) } : null
-      );
-    }, 1000);
-    return () => window.clearTimeout(timer);
-  }, [totp]);
 
   if (!available && !loading) return null;
 
@@ -267,7 +299,8 @@ export function CodexAccounts() {
 
   const start = async () => {
     if (!operation || !email.trim()) return;
-    const action: ChallengeAction = operation === 'enroll' || operation === 'password' ? 'add' : operation;
+    const action: ChallengeAction =
+      operation === 'enroll' || operation === 'password' ? 'add' : operation;
     setBusy(true);
     setError('');
     try {
@@ -275,9 +308,7 @@ export function CodexAccounts() {
       if (workspace === '__all__') {
         const account = accounts.find((item) => item.email === email);
         if (!account) throw new Error(t('codex_accounts.load_error'));
-        const visible = accountWorkspaces(
-          account, details[email]?.workspaces, credentials
-        );
+        const visible = accountWorkspaces(account, details[email]?.workspaces, credentials);
         const disabled = visible.filter((item) => item.credential?.disabled);
         for (const item of disabled) {
           const file = item.credential;
@@ -349,7 +380,11 @@ export function CodexAccounts() {
     setUpdating(file.name);
     setError('');
     try {
-      await authFilesApi.setStatus(file.name, !file.disabled, String(file.authIndex ?? '') || undefined);
+      await authFilesApi.setStatus(
+        file.name,
+        !file.disabled,
+        String(file.authIndex ?? '') || undefined
+      );
       await load();
     } catch (cause) {
       setError(getErrorMessage(cause, t('codex_accounts.activation_error')));
@@ -358,8 +393,6 @@ export function CodexAccounts() {
     }
   };
 
-  const prompt = challenge?.prompt_type;
-  const promptInputType = prompt === 'password' || prompt === 'new_password' ? 'password' : 'text';
   const workspaceChoices = details[email]?.workspaces ?? [];
 
   return (
@@ -370,10 +403,15 @@ export function CodexAccounts() {
           <p>{t('codex_accounts.description')}</p>
         </div>
         <div className={styles.actions}>
-          <Button variant="secondary" size="sm" onClick={() => {
-            checked.current.clear();
-            void load();
-          }} disabled={loading}>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              checked.current.clear();
+              void load();
+            }}
+            disabled={loading}
+          >
             {t('common.refresh')}
           </Button>
           <Button size="sm" onClick={() => open('add')}>
@@ -429,131 +467,32 @@ export function CodexAccounts() {
           />
         ))}
       </div>
-      <Modal open={operation !== null} title={t('codex_accounts.operation_title')} onClose={close}>
-        {error && (
-          <p className={styles.error} role="alert">
-            {error}
-          </p>
-        )}
-        {!challenge ? (
-          <div className={styles.form}>
-            <Input
-              label={t('codex_accounts.email')}
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              disabled={operation !== 'add'}
-            />
-            {operation === 'login' && (
-              <label className={styles.selectLabel}>
-                {t('codex_accounts.workspace')}
-                <select
-                  className="input"
-                  value={workspace}
-                  onChange={(event) => setWorkspace(event.target.value)}
-                >
-                  <option value="__all__">{t('codex_accounts.all_workspaces')}</option>
-                  <option value="">{t('codex_accounts.default_workspace')}</option>
-                  {workspaceChoices.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name || item.kind || item.id}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <Button onClick={() => void start()} disabled={!email.trim()} loading={busy}>
-              {t('common.confirm')}
-            </Button>
-          </div>
-        ) : (
-          <div className={styles.form}>
-            <p role="status">{t(`codex_accounts.state_${challenge.state}`)}</p>
-            {prompt && (
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void submitAnswer();
-                }}
-              >
-                <Input
-                  label={t(`codex_accounts.prompt_${prompt}`)}
-                  type={promptInputType}
-                  value={answer}
-                  onChange={(event) => setAnswer(event.target.value)}
-                  autoComplete="off"
-                />
-                <Button type="submit" loading={busy} disabled={!answer && prompt !== 'email_otp'}>
-                  {t('common.confirm')}
-                </Button>
-              </form>
-            )}
-            {challenge.error_code && (
-              <p role="alert">
-                {t(`codex_accounts.error_${challenge.error_code}`, {
-                  defaultValue: t('codex_accounts.error_helper_failed'),
-                })}
-              </p>
-            )}
-            {challenge.recovery_codes?.length ? (
-              <div>
-                <strong>{t('codex_accounts.recovery_codes')}</strong>
-                <pre>{challenge.recovery_codes.join('\n')}</pre>
-              </div>
-            ) : null}
-            {challenge.state === 'done' && (
-              <Button variant="secondary" onClick={close}>
-                {t('common.close')}
-              </Button>
-            )}
-          </div>
-        )}
-      </Modal>
-      <Modal
-        open={Boolean(deleteEmail)}
-        title={t('codex_accounts.delete_title')}
-        onClose={() => setDeleteEmail('')}
-      >
-        <p>{t('codex_accounts.delete_confirm', { email: deleteEmail })}</p>
-        {error && (
-          <p className={styles.error} role="alert">
-            {error}
-          </p>
-        )}
-        <div className={styles.actions}>
-          <Button variant="secondary" onClick={() => setDeleteEmail('')}>
-            {t('common.cancel')}
-          </Button>
-          <Button variant="danger" onClick={() => void remove()} loading={busy}>
-            {t('common.delete')}
-          </Button>
-        </div>
-      </Modal>
-      <Modal
-        open={Boolean(totp)}
-        title={t('codex_accounts.two_factor')}
-        onClose={() => setTotp(null)}
-      >
-        <p>{totp?.email}</p>
-        {error && (
-          <p className={styles.error} role="alert">
-            {error}
-          </p>
-        )}
-        {totp && totp.remaining > 0 ? (
-          <>
-            <p className={styles.code}>{totp.code}</p>
-            <p>{t('codex_accounts.code_remaining', { seconds: totp.remaining })}</p>
-          </>
-        ) : (
-          <p>{t('codex_accounts.code_expired')}</p>
-        )}
-        {totp && (
-          <Button variant="secondary" onClick={() => void showTotp(totp.email)}>
-            {t('common.refresh')}
-          </Button>
-        )}
-      </Modal>
+      <CodexOperationDialog
+        operation={operation}
+        error={error}
+        challenge={challenge}
+        email={email}
+        workspace={workspace}
+        workspaceChoices={workspaceChoices}
+        answer={answer}
+        busy={busy}
+        onClose={close}
+        onEmailChange={setEmail}
+        onWorkspaceChange={setWorkspace}
+        onAnswerChange={setAnswer}
+        onStart={() => void start()}
+        onSubmitAnswer={() => void submitAnswer()}
+      />
+      <CodexAccountAuxDialogs
+        deleteEmail={deleteEmail}
+        totp={totp}
+        error={error}
+        busy={busy}
+        onDeleteCancel={() => setDeleteEmail('')}
+        onRemove={() => void remove()}
+        onTotpClose={() => setTotp(null)}
+        onTotpRefresh={(value) => void showTotp(value)}
+      />
     </section>
   );
 }
