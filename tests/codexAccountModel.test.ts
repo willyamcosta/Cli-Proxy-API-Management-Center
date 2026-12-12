@@ -13,6 +13,17 @@ const account: SavedCodexAccount = {
 };
 
 describe('Codex account workspaces', () => {
+  test('shows each discovered plan before activation', () => {
+    const result = accountWorkspaces(account, [
+      { id: 'team-id', kind: 'workspace', name: 'Workspace', plan_type: 'team' },
+      { id: 'personal-id', kind: 'personal', plan_type: 'plus' },
+    ], []);
+    expect(result.map(({ id, plan }) => [id, plan])).toEqual([
+      ['team-id', 'team'],
+      ['personal-id', 'plus'],
+    ]);
+  });
+
   test('keeps both workspaces and their separate plans and activation states', () => {
     const files: AuthFileItem[] = [
       {

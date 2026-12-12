@@ -42,6 +42,7 @@ export interface CodexWorkspace {
   id: string;
   kind: string;
   name?: string;
+  plan_type?: string;
 }
 
 export type ChallengeAction = 'add' | 'login' | 'status';
