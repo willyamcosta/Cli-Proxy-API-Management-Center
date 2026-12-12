@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal } from '@/components/ui/Modal';
+import { Button } from '@/components/ui/Button';
 import { InfoTip } from '@/components/ui/Tooltip';
 import { IconExternalLink, IconLoader2 } from '@/components/ui/icons';
 import { getAuthFileIcon } from '@/features/authFiles/constants';
@@ -12,11 +13,15 @@ import { CopyButton } from '@/features/oauth/components/CopyButton';
 import { DialogTitle } from '@/features/oauth/components/OAuthFlowDialog';
 import dialogStyles from '@/features/oauth/components/OAuthFlowDialog.module.scss';
 import { captureCredentialRecovery } from '@/services/api/credentialRecovery';
+import { codexAutologinApi } from '@/services/api/codexAutologin';
+import { pluginsApi } from '@/services/api';
 import { apiClient } from '@/services/api/client';
+import { codexCredentialWorkspaceID } from '@/features/oauth/codexAccountModel';
 import { useAuthStore, useThemeStore } from '@/stores';
 import type { AuthFileItem } from '@/types/authFile';
 import { getErrorMessage } from '@/utils/helpers';
 import styles from './CredentialRecoveryDialog.module.scss';
+import { CodexAutologinRecoveryDialog } from './CodexAutologinRecoveryDialog';
 
 type Login = { state: string; url: string; code?: string };
 type Phase = 'starting' | 'wait' | 'success' | 'error';
@@ -27,17 +32,76 @@ type Feedback = { tone: 'success' | 'error'; text: string };
  * starts immediately; the backend binds it to this credential and updates it in place.
  * Each run owns one attempt: closing, retrying or switching connection cancels it.
  */
-export function CredentialRecoveryDialog({
-  file,
-  revision,
-  onClose,
-  onRefresh,
-}: {
+type RecoveryProps = {
   file: AuthFileItem;
   revision: number;
   onClose: () => void;
   onRefresh: () => void;
-}) {
+};
+
+export function CredentialRecoveryDialog(props: RecoveryProps) {
+  const { t } = useTranslation();
+  const [method, setMethod] = useState<'checking' | 'autologin' | 'manual' | 'error'>(() =>
+    String(props.file.type ?? props.file.provider).toLowerCase() === 'codex' ? 'checking' : 'manual'
+  );
+  const workspaceID = codexCredentialWorkspaceID(props.file);
+  const email = props.file.email ?? '';
+  const [lookupRun, setLookupRun] = useState(0);
+
+  useEffect(() => {
+    if (method !== 'checking') return;
+    if (!email) {
+      setMethod('manual');
+      return;
+    }
+    let cancelled = false;
+    void pluginsApi.list()
+      .then(async (plugins) => {
+        if (cancelled || props.revision !== apiClient.getConnectionRevision()) return;
+        const installed = plugins.plugins.some((plugin) =>
+          plugin.metadata?.name === 'codex-autologin' && plugin.effectiveEnabled
+        );
+        if (!installed) {
+          setMethod('manual');
+          return;
+        }
+        const saved = await codexAutologinApi.accounts();
+        if (cancelled || props.revision !== apiClient.getConnectionRevision()) return;
+        const linked = saved.accounts.some((account) => account.email.toLowerCase() === email.toLowerCase());
+        setMethod(linked ? 'autologin' : 'manual');
+      })
+      .catch(() => { if (!cancelled && props.revision === apiClient.getConnectionRevision()) setMethod('error'); });
+    return () => { cancelled = true; };
+  }, [email, method, props.revision, lookupRun]);
+
+  if (method === 'checking') {
+    return <Modal open onClose={props.onClose} title={t('recovery.sign_in')}>
+      <p role="status">{t('codex_accounts.checking')}</p>
+    </Modal>;
+  }
+  if (method === 'error') {
+    return <Modal open onClose={props.onClose} title={t('recovery.sign_in')}>
+      <p role="alert">{t('codex_accounts.load_error')}</p>
+      <Button variant="secondary" onClick={() => { setMethod('checking'); setLookupRun((run) => run + 1); }}>
+        {t('codex_accounts.retry_check')}
+      </Button>
+    </Modal>;
+  }
+  if (method === 'autologin') {
+    return <CodexAutologinRecoveryDialog
+      email={email} workspaceID={workspaceID} revision={props.revision}
+      onClose={props.onClose} onRefresh={props.onRefresh}
+    />;
+  }
+  return <ManualCredentialRecoveryDialog {...props} />;
+}
+
+function ManualCredentialRecoveryDialog({
+  file,
+  revision,
+  onClose,
+  onRefresh,
+}: RecoveryProps) {
   const { t } = useTranslation();
   const resolvedTheme = useThemeStore((state) => state.resolvedTheme);
   const [run, setRun] = useState(0);
