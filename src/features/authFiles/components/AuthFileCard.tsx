@@ -35,6 +35,9 @@ import type { AuthFileStatusBarData } from '@/features/authFiles/hooks/useAuthFi
 import { AuthFileQuotaSection } from '@/features/authFiles/components/AuthFileQuotaSection';
 import { InfoTip } from '@/components/ui/Tooltip';
 import { needsRecoverySignIn, recoverySignInLabel } from '../recoveryValue';
+import type { ChallengeSnapshot } from '@/services/api/codexAutologin';
+import type { CodexWorkspace } from '@/services/api/codexAutologin';
+import { codexCredentialWorkspaceID } from '@/features/oauth/codexAccountModel';
 import { AuthFileCooldownSection } from './AuthFileCooldownSection';
 import { getSiwcBindingStatus, supportsSiwcBinding } from '@/features/oauth/siwcBinding';
 import { SiwcStatusBadge } from '@/features/oauth/components/SiwcStatusBadge';
@@ -42,6 +45,8 @@ import styles from './AuthFileCard.module.scss';
 
 export type AuthFileCardProps = {
   file: AuthFileItem;
+  codexRecovery?: ChallengeSnapshot;
+  codexWorkspaces?: CodexWorkspace[];
   compact: boolean;
   selected: boolean;
   resolvedTheme: ResolvedTheme;
@@ -115,14 +120,31 @@ export function AuthFileCard(props: AuthFileCardProps) {
   // Only the backend's sign-in verdict earns a prompt. Its technical reason (the status
   // message) moves into the prompt's tip instead of a second warning above it.
   const needsSignIn = needsRecoverySignIn(file.recovery);
-  const signInLabel = needsSignIn ? recoverySignInLabel(t, file.recovery) : '';
-  const showStatusWarning = Boolean(rawStatusMessage && hasStatusWarning && !needsSignIn);
+  const recovery = props.codexRecovery;
+  const recoveryPending = recovery?.state === 'running' || recovery?.state === 'waiting';
+  const showRecovery = needsSignIn || recoveryPending || recovery?.state === 'error' || recovery?.state === 'cancelled';
+  const recoveryPrompt = recovery?.prompt_type ? t(`codex_accounts.prompt_${recovery.prompt_type}`) : '';
+  const signInLabel = recovery?.state === 'waiting' && recoveryPrompt
+    ? t('codex_accounts.input_for', { input: recoveryPrompt })
+    : recovery?.state === 'running' ? t('codex_accounts.refreshing_credential')
+      : recovery?.state === 'error' ? recovery.error_message || t(`codex_accounts.error_${recovery.error_code || 'helper_failed'}`, {
+        defaultValue: t('codex_accounts.error_helper_failed'),
+      }) : recovery?.state === 'cancelled' && recoveryPrompt
+        ? t('codex_accounts.expired_prompt', { input: recoveryPrompt })
+        : recoverySignInLabel(t, file.recovery);
+  const showStatusWarning = Boolean(rawStatusMessage && hasStatusWarning && !showRecovery);
 
   const priorityValue = Number.isSafeInteger(file.priority) ? file.priority : undefined;
   const weightValue = Number.isSafeInteger(file.weight) ? file.weight : undefined;
   const noteValue = typeof file.note === 'string' ? file.note.trim() : '';
   // Lead with account identity and use the file name as secondary text.
   const identity = deriveAuthFileIdentity(file);
+  const codexWorkspaceID = providerKey === 'codex' ? codexCredentialWorkspaceID(file) : '';
+  const codexWorkspace = props.codexWorkspaces?.find((item) => item.id === codexWorkspaceID);
+  const codexWorkspaceLabel = codexWorkspace?.name || codexWorkspace?.kind || codexWorkspaceID;
+  const rawPlan = codexWorkspace?.plan_type || file.plan_type;
+  const codexWorkspacePlan = typeof rawPlan === 'string'
+    ? rawPlan.charAt(0).toUpperCase() + rawPlan.slice(1) : '';
   const siwcExpires = file.siwcExpiresAt
     ? formatDateTimeValue(file.siwcExpiresAt, i18n.language)
     : '';
@@ -178,6 +200,11 @@ export function AuthFileCard(props: AuthFileCardProps) {
         )}
       </header>
 
+      {codexWorkspaceLabel && <p className={styles.codexWorkspace}>
+        {t('codex_accounts.workspace')}: <strong>{codexWorkspaceLabel}</strong>
+        {codexWorkspacePlan && <span> · {t('codex_accounts.plan')}: {codexWorkspacePlan}</span>}
+      </p>}
+
       {identity.secondary && (
         <p className={styles.fileName} title={identity.fullName}>
           {identity.secondary}
@@ -197,22 +224,22 @@ export function AuthFileCard(props: AuthFileCardProps) {
         </div>
       )}
 
-      {needsSignIn && (
+      {showRecovery && (
         <div className={styles.signIn}>
-          <span className={styles.signInStatus}>
+          <span className={styles.signInStatus} data-state={recovery?.state || 'error'}>
             <span className={styles.signInDot} aria-hidden="true" />
             {signInLabel}
           </span>
           {rawStatusMessage && <InfoTip content={rawStatusMessage} label={signInLabel} />}
-          <button
+          {recovery?.state !== 'running' && <button
             type="button"
             className={styles.signInAction}
             disabled={disableControls || !props.onRecovery}
             onClick={() => props.onRecovery?.(file)}
             aria-haspopup="dialog"
           >
-            {t('recovery.sign_in')}
-          </button>
+            {recovery?.state === 'waiting' ? t('codex_accounts.continue_sign_in') : t('recovery.sign_in')}
+          </button>}
         </div>
       )}
 
@@ -290,7 +317,8 @@ export function AuthFileCard(props: AuthFileCardProps) {
       )}
 
       {showQuotaLayout && quotaType && (
-        <AuthFileQuotaSection file={file} quotaType={quotaType} disableControls={disableControls} />
+        <AuthFileQuotaSection file={file} quotaType={quotaType} disableControls={disableControls}
+          autoLoad={Boolean(codexWorkspace)} />
       )}
 
       <footer className={styles.actions}>

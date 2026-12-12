@@ -1,161 +1,84 @@
-.section {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 20px;
-  border: 1px solid var(--border-color);
-  border-radius: 14px;
-  background: var(--bg-secondary);
-}
-
-.heading,
-.accountHeading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.heading h2,
-.accountHeading h3 {
-  margin: 0 0 5px;
-}
-.heading p,
-.accountHeading p {
-  margin: 0;
-  color: var(--text-secondary);
-}
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.more {
-  flex: 1 1 100%;
-}
-.more summary {
-  width: fit-content;
-  cursor: pointer;
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-.more > .actions {
-  margin-top: 10px;
-}
-.list {
-  display: grid;
-  gap: 10px;
-}
-.account {
-  display: grid;
-  gap: 12px;
-  padding: 16px;
-  border: 1px solid var(--border-color);
-  border-radius: 10px;
-}
-.account > button {
-  justify-self: start;
-  width: auto;
-}
-.accountHeading h3 {
-  overflow-wrap: anywhere;
-}
-.plan {
-  color: var(--text-secondary);
-  text-transform: capitalize;
-}
-.summary,
-.workspaceMeta,
-.usage,
-.emptyWorkspaces {
-  color: var(--text-secondary);
-}
-.summary {
-  white-space: nowrap;
-}
-.workspaceList {
-  display: grid;
-  border-top: 1px solid var(--border-color);
-}
-.workspace {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--border-color);
-}
-.workspace > div {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-}
-.workspace strong,
-.workspaceMeta {
-  overflow-wrap: anywhere;
-}
-.workspaceMeta {
-  font-size: 12px;
-}
-.usage,
-.emptyWorkspaces {
-  margin: 0;
-}
-.notice {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  color: var(--viz-failure);
-}
-.more > .actions {
-  align-items: center;
-}
-.facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
-  gap: 8px 14px;
-  margin: 0;
-}
-.facts dt {
-  color: var(--text-secondary);
-  font-size: 12px;
-}
-.facts dd {
-  margin: 3px 0 0;
-  overflow-wrap: anywhere;
-}
-.form {
-  display: grid;
-  gap: 14px;
-}
-.form form {
-  display: grid;
-  gap: 12px;
-}
-.selectLabel {
-  display: grid;
-  gap: 6px;
-}
-.error {
-  margin: 0;
-  color: var(--viz-failure);
-}
-.code {
-  font-size: 2rem;
-  letter-spacing: 0.15em;
-  font-variant-numeric: tabular-nums;
+.section { display: grid; gap: 14px; min-width: 0; margin-top: 8px; padding: 16px; border: 1px solid var(--border-color); border-radius: 14px; background: color-mix(in srgb, var(--bg-primary) 82%, transparent); }
+.heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.heading h2 { margin: 0 0 4px; font-size: 15px; scroll-margin-top: 90px; }
+.heading p { margin: 0; color: var(--text-secondary); font-size: 13px; }
+.actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.list { display: grid; gap: 0; min-width: 0; }
+.account { min-width: 0; border-bottom: 1px solid var(--border-color); }
+.account + .account { margin-top: 20px; }
+.accountPending { border: 0; }
+.accountPending:has(+ .accountPending) { border-bottom: 1px solid var(--border-color); }
+.accountPending + .accountPending { margin-top: 0; }
+.accountHeader { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 20px; padding: 14px 16px; }
+.accountPending .accountHeader { min-height: 48px; padding-block: 9px; }
+.accountIdentity { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; min-width: 0; }
+.accountIdentity h3 { margin: 0; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.accountIdentity span { color: var(--text-secondary); font-size: 12px; }
+.accountIdentity .savedFactors { flex-basis: 100%; font-size: 11px; }
+.accountToolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.accountToolbar > button.dangerAction { padding-inline: 8px; color: var(--error-color); }
+.accountNotice { margin: 0; padding: 0 16px 10px; color: var(--warning-text); font-size: 12px; }
+.workspaceTable { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 350px), 1fr)); gap: 12px; min-width: 0; padding: 0 16px 16px; }
+.workspaceRow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; align-content: start; padding: 14px; border: 1px solid var(--border-color); border-radius: 12px; background: var(--bg-primary); font-size: 13px; }
+.workspaceRow > div { min-width: 0; overflow-wrap: anywhere; }
+.workspaceName { display: grid; gap: 3px; }
+.workspaceName strong { font-size: 15px; }
+.workspaceName span, .activityCell { color: var(--text-secondary); font-size: 12px; line-height: 1.4; }
+.stateCell { border-top: 1px solid var(--border-color); padding-top: 10px; }
+.quotaFailure { color: var(--warning-text) !important; }
+.stateCell { display: flex; justify-content: flex-start; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.toggleWrap { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.toggleLabel { color: var(--text-secondary); font-size: 11px; }
+.stateLabel { display: inline-flex; align-items: center; gap: 5px; padding: 4px 7px; border-radius: 12px; color: var(--text-secondary); background: var(--bg-secondary); font-size: 11px; line-height: 1.35; }
+.stateLabel::before { content: ''; width: 5px; height: 5px; flex: none; border-radius: 50%; background: currentColor; }
+.stateLabel[data-tone='success'] { color: var(--success-color); background: color-mix(in srgb, var(--success-color) 10%, transparent); }
+.stateLabel[data-tone='warning'] { color: var(--warning-text); background: var(--warning-bg); }
+.accountFooter { padding: 8px 16px; border-top: 1px solid var(--border-color); }
+.pendingGroup { display: grid; gap: 14px; border-top: 1px solid var(--border-color); padding: 18px 16px 4px; }
+.pendingTopLine { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.pendingHint { margin: 0; color: var(--text-secondary); font-size: 12px; }
+.pendingCategory { display: grid; grid-template-columns: minmax(220px, 0.7fr) minmax(0, 2fr); gap: 12px 24px; }
+.pendingCategory h3 { margin: 0 0 5px; font-size: 13px; line-height: 1.4; }
+.pendingCategory h3 span { color: var(--text-secondary); font-weight: 400; }
+.pendingSummary p { margin: 3px 0; color: var(--text-secondary); font-size: 12px; line-height: 1.4; }
+.pendingAccounts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 8px 12px; align-content: start; margin: 0; padding: 0; list-style: none; }
+.pendingAccounts li { display: grid; justify-items: start; gap: 3px; min-width: 0; }
+.pendingAccounts .pendingEmail { justify-content: flex-start; max-width: 100%; overflow-wrap: anywhere; text-align: left; font-size: 12px; }
+.pendingAccounts small { color: var(--text-secondary); font-size: 11px; overflow-wrap: anywhere; }
+.deleteChoices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 8px; margin-top: 14px; }
+.form, .form form { display: grid; gap: 12px; }
+.operationAlternatives { display: flex; flex-wrap: wrap; gap: 8px; }
+.dialogContext { margin: 0; overflow-wrap: anywhere; font-weight: 600; }
+.queueProgress { margin: 0; color: var(--text-secondary); font-size: 12px; }
+.queueResults { display: grid; gap: 8px; max-height: 45vh; overflow: auto; margin: 0; padding: 0; list-style: none; }
+.queueResults > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; padding: 8px 0; border-bottom: 1px solid var(--border-color); font-size: 12px; }
+.queueResults strong { overflow-wrap: anywhere; }
+.queueResults span { color: var(--text-secondary); }
+.queueWorkspaceList { grid-column: 1 / -1; margin: 0; padding-left: 18px; color: var(--text-secondary); }
+.queueWorkspaceList > li { padding: 2px 0; }
+.queueWorkspacePlan { text-transform: capitalize; }
+.passwordHint { margin: 0; color: var(--text-secondary); font-size: 13px; }
+.error { margin: 0; color: var(--error-color); }
+.code { font-size: 2rem; letter-spacing: 0.15em; font-variant-numeric: tabular-nums; }
+@media (min-width: 900px) {
+  .accountPending .accountHeader { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .accountPending .accountIdentity { display: grid; grid-template-columns: minmax(180px, 240px) minmax(0, 1fr); align-items: center; }
+  .accountPending .savedFactors { grid-column: 1 / -1; }
+  .accountPending .accountToolbar { flex-wrap: nowrap; }
 }
 @media (max-width: 640px) {
-  .heading,
-  .accountHeading {
-    flex-direction: column;
-  }
-  .workspace {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-  .account > button {
-    width: 100%;
-  }
+  .section { padding: 14px; }
+  .heading { align-items: flex-start; flex-direction: column; }
+  .accountHeader { position: relative; padding-right: 48px; }
+  .accountToolbar > button:not(.dangerAction) { min-height: 32px; padding: 6px 10px; font-size: 12px; }
+  .workspaceTable { padding-inline: 0; }
+  .workspaceRow { gap: 10px 12px; }
+  .accountPending .accountHeader { padding-right: 44px; }
+  .accountPending .accountToolbar { position: absolute; right: 42px; top: 12px; }
+  .accountPending .recoveryAction { font-size: 11px; }
+  .accountToolbar .dangerAction { position: absolute; top: 11px; right: 14px; margin: 0; }
+  .accountPending .accountToolbar .dangerAction { top: 0; right: -28px; }
+  .pendingGroup { padding: 16px 0 4px; }
+  .pendingCategory { grid-template-columns: minmax(0, 1fr); }
+  .pendingAccounts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

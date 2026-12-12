@@ -1,5 +1,5 @@
 import { QuotaErrorMessage } from '@/features/quota/components/QuotaErrorMessage';
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useQuotaActions } from '@/features/quota/hooks/useQuotaActions';
 import { useTranslation } from 'react-i18next';
 import {
@@ -34,16 +34,18 @@ export type AuthFileQuotaSectionProps = {
   file: AuthFileItem;
   quotaType: QuotaProviderType;
   disableControls: boolean;
+  autoLoad?: boolean;
 };
 
 export function AuthFileQuotaSection(props: AuthFileQuotaSectionProps) {
-  const { file, quotaType, disableControls } = props;
+  const { file, quotaType, disableControls, autoLoad = false } = props;
   const { t } = useTranslation();
   const showNotification = useNotificationStore((state) => state.showNotification);
   const { resetQuota, resettingQuotaName } = useQuotaActions(disableControls);
   const adapter = QUOTA_ADAPTERS[quotaType];
   const cacheKey = getQuotaCacheKey(file);
   const resettingQuota = resettingQuotaName === cacheKey;
+  const autoRequested = useRef(false);
 
   const quota = useQuotaStore((state) => {
     if (quotaType === 'antigravity')
@@ -66,7 +68,7 @@ export function AuthFileQuotaSection(props: AuthFileQuotaSectionProps) {
     (state) => state[adapter.storeSetter] as unknown as QuotaMapUpdater
   );
 
-  const refreshQuotaForFile = useCallback(async () => {
+  const refreshQuotaForFile = useCallback(async (silent = false) => {
     if (disableControls) return;
     if (isRuntimeOnlyAuthFile(file)) return;
     if (file.disabled) return;
@@ -86,7 +88,7 @@ export function AuthFileQuotaSection(props: AuthFileQuotaSectionProps) {
           ...prev,
           [cacheKey]: adapter.buildSuccessState(data),
         }));
-        showNotification(t('auth_files.quota_refresh_success', { name: file.name }), 'success');
+        if (!silent) showNotification(t('auth_files.quota_refresh_success', { name: file.name }), 'success');
       });
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : t('common.unknown_error');
@@ -96,9 +98,8 @@ export function AuthFileQuotaSection(props: AuthFileQuotaSectionProps) {
           ...prev,
           [cacheKey]: adapter.buildErrorState(message, status, err),
         }));
-        showNotification(
-          t('auth_files.quota_refresh_failed', { name: file.name, message }),
-          'error'
+        if (!silent) showNotification(
+          t('auth_files.quota_refresh_failed', { name: file.name, message }), 'error'
         );
       });
     }
@@ -115,6 +116,12 @@ export function AuthFileQuotaSection(props: AuthFileQuotaSectionProps) {
   ]);
 
   const quotaStatus = quota?.status ?? 'idle';
+  useEffect(() => {
+    if (!autoLoad || disableControls || file.disabled || quotaStatus !== 'idle' || autoRequested.current)
+      return;
+    autoRequested.current = true;
+    void refreshQuotaForFile(true);
+  }, [autoLoad, disableControls, file.disabled, quotaStatus, refreshQuotaForFile]);
   const canRefreshQuota = !disableControls && !file.disabled && !resettingQuota;
   const canUseResetQuota = canRefreshQuota && quotaStatus !== 'loading';
   // Idle state already renders a clickable "click to refresh" prompt; only offer the
