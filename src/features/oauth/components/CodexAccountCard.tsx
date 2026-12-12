@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/Button';
 import type { AuthFileItem } from '@/types/authFile';
 import type { ChallengeSnapshot, SavedCodexAccount } from '@/services/api/codexAutologin';
 import type { AccountDetails, AccountWorkspace } from '../codexAccountModel';
+import { fileNeedsRecoverySignIn } from '@/features/authFiles/recoveryValue';
 import styles from './CodexAccounts.module.scss';
 
 type Props = {
@@ -36,7 +37,8 @@ export function CodexAccountCard(props: Props) {
     : status?.inactive_reason || (account.has_session ? '' : t('codex_accounts.no_session'));
   const enabledCount = workspaces.filter((item) => item.credential && !item.credential.disabled).length;
   const canActivateAll = workspaces.length > 1 && enabledCount < workspaces.length;
-  const canRetry = (!status?.active || !workspaces.length) && !checking && !needsAnswer && !failed;
+  const needsRepair = workspaces.some((item) => item.credential && fileNeedsRecoverySignIn(item.credential));
+  const canRetry = (!status?.active || !workspaces.length || needsRepair) && !checking && !needsAnswer && !failed;
 
   return (
     <article className={styles.account}>
@@ -45,7 +47,9 @@ export function CodexAccountCard(props: Props) {
           <h3>{account.email}</h3>
           <p>
             {checking
-              ? t('codex_accounts.checking')
+              ? t(automatic?.action === 'login'
+                  ? 'codex_accounts.refreshing_credential'
+                  : 'codex_accounts.checking')
               : needsAnswer
                 ? t('codex_accounts.input_needed')
                 : details?.statusError

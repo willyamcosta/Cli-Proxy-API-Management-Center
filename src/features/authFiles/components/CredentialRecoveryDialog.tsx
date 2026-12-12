@@ -46,11 +46,12 @@ export function CredentialRecoveryDialog(props: RecoveryProps) {
   );
   const workspaceID = codexCredentialWorkspaceID(props.file);
   const email = props.file.email ?? '';
+  const authIndex = String(props.file.authIndex ?? '').trim();
   const [lookupRun, setLookupRun] = useState(0);
 
   useEffect(() => {
     if (method !== 'checking') return;
-    if (!email) {
+    if (!email || !workspaceID || !authIndex) {
       setMethod('manual');
       return;
     }
@@ -72,7 +73,7 @@ export function CredentialRecoveryDialog(props: RecoveryProps) {
       })
       .catch(() => { if (!cancelled && props.revision === apiClient.getConnectionRevision()) setMethod('error'); });
     return () => { cancelled = true; };
-  }, [email, method, props.revision, lookupRun]);
+  }, [authIndex, email, method, props.revision, lookupRun, workspaceID]);
 
   if (method === 'checking') {
     return <Modal open onClose={props.onClose} title={t('recovery.sign_in')}>
@@ -89,7 +90,7 @@ export function CredentialRecoveryDialog(props: RecoveryProps) {
   }
   if (method === 'autologin') {
     return <CodexAutologinRecoveryDialog
-      email={email} workspaceID={workspaceID} revision={props.revision}
+      email={email} workspaceID={workspaceID} authIndex={authIndex} revision={props.revision}
       onClose={props.onClose} onRefresh={props.onRefresh}
     />;
   }

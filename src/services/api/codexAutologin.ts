@@ -78,6 +78,7 @@ export const codexAutologinApi = {
     workspace?: string;
     no_cache?: boolean;
     fresh_session?: boolean;
+    target_auth_index?: string;
   }) => apiClient.post<ChallengeSnapshot>(route('/challenges'), body),
   challenge: (id: string) =>
     apiClient.get<ChallengeSnapshot>(route(`/challenges${challengeQuery(id)}`)),

@@ -10,13 +10,14 @@ import { getErrorMessage } from '@/utils/helpers';
 type Props = {
   email: string;
   workspaceID: string;
+  authIndex: string;
   revision: number;
   onClose: () => void;
   onRefresh: () => void;
 };
 
 export function CodexAutologinRecoveryDialog(props: Props) {
-  const { email, workspaceID, revision, onClose, onRefresh } = props;
+  const { email, workspaceID, authIndex, revision, onClose, onRefresh } = props;
   const { t } = useTranslation();
   const [challenge, setChallenge] = useState<ChallengeSnapshot | null>(null);
   const [answer, setAnswer] = useState('');
@@ -34,6 +35,7 @@ export function CodexAutologinRecoveryDialog(props: Props) {
       try {
         const next = await codexAutologinApi.start({
           action: 'login', email, workspace: workspaceID, fresh_session: true,
+          target_auth_index: authIndex,
         });
         if (stopped || !current()) {
           void codexAutologinApi.cancel(next.id);
@@ -51,7 +53,7 @@ export function CodexAutologinRecoveryDialog(props: Props) {
       if (activeID.current) void codexAutologinApi.cancel(activeID.current);
       activeID.current = '';
     };
-  }, [email, workspaceID, revision, run, t, current]);
+  }, [email, workspaceID, authIndex, revision, run, t, current]);
 
   useEffect(() => {
     if (challenge?.state !== 'running') return;
