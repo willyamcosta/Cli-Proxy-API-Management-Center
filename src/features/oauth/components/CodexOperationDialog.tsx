@@ -68,9 +68,10 @@ function OperationStartForm(props: Props) {
   );
 }
 
-function ChallengeProgress(props: Props & { challenge: ChallengeSnapshot }) {
+export function ChallengeProgress(props: Props & { challenge: ChallengeSnapshot }) {
   const { t } = useTranslation();
   const prompt = props.challenge.prompt_type;
+  const failedAfterChallenge = props.challenge.state === 'done' && Boolean(props.error);
   const chosenWorkspace = props.workspaceChoices.find((item) => item.id === props.workspace);
   const workspaceLabel = chosenWorkspace?.name || chosenWorkspace?.kind || props.workspace;
   return (
@@ -81,9 +82,10 @@ function ChallengeProgress(props: Props & { challenge: ChallengeSnapshot }) {
           current: props.queueTotal - props.remainingAccounts, total: props.queueTotal,
         })}
       </p>}
-      <p role={props.challenge.state === 'done' && props.operation === 'save_password' &&
+      <p role={failedAfterChallenge || props.challenge.state === 'done' && props.operation === 'save_password' &&
         (props.passwordCheck === 'not_saved' || props.passwordCheck === 'unconfirmed') ? 'alert' : 'status'}>
-        {props.challenge.state === 'done' && props.operation === 'save_password'
+        {failedAfterChallenge ? t('codex_accounts.state_error')
+        : props.challenge.state === 'done' && props.operation === 'save_password'
         ? t(`codex_accounts.password_${props.passwordCheck === 'saved' ? 'saved'
           : props.passwordCheck === 'not_saved' ? 'not_saved'
             : props.passwordCheck === 'unconfirmed' ? 'save_unconfirmed' : 'save_checking'}`)
