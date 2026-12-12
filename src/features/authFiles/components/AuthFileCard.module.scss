@@ -1,8 +1,8 @@
 @use '../../../styles/mixins' as *;
 
 /* ============================================================
- * 凭证卡片 — statTile 配方（14px 圆角 / 1px 边框 / 82% 透感纸面）
- * 身份优先；停用时弱化内容，操作区保持清晰以便重新启用。
+ * Credential card follows statTile styling (14px radius, 1px border, translucent surface).
+ * Keep the identity prominent; dim disabled content while leaving re-enable controls clear.
  * ============================================================ */
 
 .card {
@@ -41,7 +41,7 @@
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary-color) 40%, transparent);
 }
 
-/* 首次数据到达时的一次性级联入场；过滤/翻页/轮询不重播 */
+/* Animate once when data first arrives, not after filtering, paging, or polling. */
 .cardEnter {
   animation: card-in 180ms var(--ease-out-strong, ease-out) both;
   animation-delay: var(--card-delay, 0s);
@@ -53,7 +53,7 @@
   }
 }
 
-/* ---------- 头部：选择 + 供应商药丸 / 账号 ---------- */
+/* Header: selection, provider badge, and account. */
 
 .head {
   display: flex;
@@ -79,7 +79,7 @@
   line-height: 1.6;
 }
 
-/* 品牌药丸与账号按盒子中心对齐，避免不同字号的基线造成视觉偏移。 */
+/* Center the provider badge and account boxes to avoid baseline drift between font sizes. */
 .providerBadge {
   flex-shrink: 0;
   max-width: 100%;
@@ -97,7 +97,7 @@
   color: var(--text-tertiary);
 }
 
-/* 窄卡片保留基本阅读宽度；空间不足时换行，不截断邮箱或项目 ID。 */
+/* Keep a readable width in narrow cards; wrap rather than truncate email or project ID. */
 .account {
   flex: 1 1 12ch;
   min-width: 0;
@@ -106,15 +106,15 @@
   overflow-wrap: anywhere;
 }
 
-/* 无账号线索时主行回落到文件名，沿用 mono 语汇。
-   必须声明在 .account 之后——两者同为单类选择器，letter-spacing 靠源序决胜。 */
+/* Fall back to the filename in mono when no account identity exists.
+   Keep this after .account because equal-specificity letter spacing depends on source order. */
 .accountMono {
   font-family: $font-mono;
   letter-spacing: -0.01em;
 }
 
-/* 副行：满卡宽的文件名。email 在 codex 名字的中段，必须能换行才不丢信息，
-   overflow-wrap + -webkit-box 的组合与本文件 .warning span 同配方。 */
+/* The secondary filename spans the card. Codex names contain email in the middle,
+   so wrap to retain it; use the same overflow treatment as .warning span. */
 .fileName {
   margin: -4px 0 0;
   font-family: $font-mono;
@@ -125,6 +125,18 @@
   @include text-ellipsis-multiline(2);
 }
 
+.codexWorkspace {
+  margin: -5px 0 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.codexWorkspace strong {
+  color: var(--text-primary);
+}
+
 .note {
   margin: 0;
   font-size: 12px;
@@ -133,7 +145,7 @@
   @include text-ellipsis;
 }
 
-/* ---------- 告警行 ---------- */
+/* Warning row. */
 
 .warning {
   display: flex;
@@ -159,12 +171,13 @@
   margin-top: 2px;
 }
 
-/* ---------- 重新登录：状态药丸 + 描边动作，同 SIWC 徽章 / 额度行「管理」药丸的配方 ----------
- * 一行、无底色块；原因（状态消息）收进药丸后的 InfoTip。 */
+/* Sign-in row uses the SIWC and quota action badge style. Keep the cause in its InfoTip. */
 
 .signIn {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -182,8 +195,11 @@
   font-weight: 600;
   line-height: 1.4;
   color: color-mix(in srgb, var(--tone) 78%, var(--text-primary));
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
+
+.signInStatus[data-state='running'] { --tone: var(--primary-color); }
+.signInStatus[data-state='waiting'] { --tone: var(--warning-color); }
 
 .signInDot {
   flex-shrink: 0;
@@ -239,7 +255,7 @@
   }
 }
 
-/* ---------- 健康区：eyebrow + 计数 + 状态条 ---------- */
+/* Health section: eyebrow, counters, and status bar. */
 
 .health {
   display: flex;
@@ -281,7 +297,7 @@
   color: var(--text-quaternary);
 }
 
-/* 绿色只给活的流量：有计数才点亮 */
+/* Use green only when active traffic has a nonzero count. */
 .countLive.countOk {
   color: var(--viz-success);
 }
@@ -290,7 +306,7 @@
   color: var(--viz-failure);
 }
 
-/* ---------- ProviderStatusBar 注入样式（18 个契约类名） ---------- */
+/* ProviderStatusBar style hooks (18 contract class names). */
 
 .statusBar {
   display: flex;
@@ -403,7 +419,7 @@
   color: var(--text-secondary);
 }
 
-/* ---------- 元数据行：size · modified · priority · WRR weight ---------- */
+/* Metadata row: size, modified time, priority, and WRR weight. */
 
 .metaRow {
   display: flex;
@@ -453,7 +469,7 @@
   opacity: 0.78;
 }
 
-/* ---------- SIWC：状态药丸 + 到期时间，与元数据行同为 mono 小字 ---------- */
+/* SIWC status and expiry use the metadata row's small mono text. */
 
 .siwcRow {
   display: flex;
@@ -470,7 +486,7 @@
   color: var(--text-tertiary);
 }
 
-/* ---------- 页脚动作区 ---------- */
+/* Footer actions. */
 
 .actions {
   margin-top: auto;
@@ -497,7 +513,7 @@
   gap: 4px;
 }
 
-/* Button 会用 span 包裹 children；将包裹层也设为 flex，避免 SVG 按文本基线偏移。 */
+/* Button wraps children in a span; flex keeps SVG icons off the text baseline. */
 .actions :global(.btn > span) {
   display: inline-flex;
   align-items: center;
@@ -511,7 +527,7 @@
   flex-shrink: 0;
 }
 
-/* 图标按钮：方形紧凑的安静描边风——危险动作静默存在，hover 才显色块 */
+/* Icon actions stay compact and quiet; reveal danger emphasis on hover. */
 .card .actions .iconButton {
   display: inline-flex;
   align-items: center;
@@ -543,7 +559,7 @@
   }
 }
 
-/* 按压反馈：所有可点元素 scale 0.96（reduced-motion 下豁免） */
+/* Press feedback scales controls unless reduced motion is requested. */
 .actions :global(.btn) {
   transition:
     transform var(--dur-press, 160ms) var(--ease-out-strong, ease-out),
@@ -586,7 +602,7 @@
   }
 }
 
-/* ---------- 降级 ---------- */
+/* Fallbacks. */
 
 @media (prefers-reduced-motion: reduce) {
   .card {

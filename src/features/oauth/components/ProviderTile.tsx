@@ -17,6 +17,7 @@ export interface ProviderTileProps {
   status?: ProviderFlowState['status'];
   statusLabel?: string;
   onOpen: () => void;
+  opensDialog?: boolean;
 }
 
 /**
@@ -32,6 +33,7 @@ export function ProviderTile({
   status,
   statusLabel,
   onOpen,
+  opensDialog = true,
 }: ProviderTileProps) {
   const captionId = useId();
   // 挂载时捕获延迟：之后的重渲染（状态轮询）不重播入场
@@ -53,7 +55,7 @@ export function ProviderTile({
           type="button"
           className={styles.main}
           onClick={onOpen}
-          aria-haspopup="dialog"
+          aria-haspopup={opensDialog ? 'dialog' : undefined}
           aria-describedby={captionId}
         >
           {label}

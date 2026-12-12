@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useInterval } from '@/hooks/useInterval';
 import { useHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { useRevealOnScroll } from '@/hooks/motion';
@@ -45,6 +45,7 @@ import { buildModelRulesPath } from '@/features/authFiles/modelRules/useModelRul
 import type { ModelRulesKind } from '@/features/authFiles/modelRules/useModelRulesData';
 import { useAuthFilesPrefixProxyEditor } from '@/features/authFiles/hooks/useAuthFilesPrefixProxyEditor';
 import { useAuthFilesStatusBarCache } from '@/features/authFiles/hooks/useAuthFilesStatusBarCache';
+import { useCodexRecovery } from '@/features/authFiles/hooks/useCodexRecovery';
 import {
   AUTH_FILES_CARD_LAYOUT_KEY,
   isAuthFilesStatusFilterMode,
@@ -89,6 +90,8 @@ export function AuthFilesPage() {
   const pageTransitionLayer = usePageTransitionLayer();
   const isCurrentLayer = pageTransitionLayer ? pageTransitionLayer.status === 'current' : true;
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const codexAccountSearch = searchParams.get('codexAccount')?.trim() ?? '';
 
   const [recoveryTarget, setRecoveryTarget] = useState<{ key: string; revision: number } | null>(
     null
@@ -169,6 +172,7 @@ export function AuthFilesPage() {
     batchSetStatus,
     batchDelete,
   } = useAuthFilesData({ onFilesMutated: invalidateDerivedCaches });
+  const codexRecovery = useCodexRecovery(files, () => { void loadFiles({ background: true }); });
 
   const recoveryFile =
     recoveryTarget?.revision === apiClient.getConnectionRevision()
@@ -298,6 +302,14 @@ export function AuthFilesPage() {
     statusFilterMode,
     uiStateHydrated,
   ]);
+
+  useEffect(() => {
+    if (!uiStateHydrated || !codexAccountSearch) return;
+    setFilter('codex');
+    setStatusFilterMode('all');
+    setSearch(codexAccountSearch);
+    setPage(1);
+  }, [codexAccountSearch, uiStateHydrated]);
 
   useEffect(() => {
     setPageSizeInput(String(pageSize));
@@ -568,6 +580,8 @@ export function AuthFilesPage() {
     <AuthFileCard
       key={getQuotaCacheKey(file)}
       file={file}
+      codexRecovery={codexRecovery.credentials[String(file.authIndex ?? '')]}
+      codexWorkspaces={codexRecovery.workspaces[String(file.email ?? '').toLowerCase()]}
       compact={compactMode}
       selected={selectedFiles.has(file.name)}
       resolvedTheme={resolvedTheme}
@@ -779,6 +793,7 @@ export function AuthFilesPage() {
       {isCurrentLayer && recoveryFile && recoveryTarget && !disableControls && (
         <CredentialRecoveryDialog
           file={recoveryFile}
+          codexWorkspaces={codexRecovery.workspaces[String(recoveryFile.email ?? '').toLowerCase()]}
           revision={recoveryTarget.revision}
           key={recoveryTarget.key}
           onClose={closeRecovery}

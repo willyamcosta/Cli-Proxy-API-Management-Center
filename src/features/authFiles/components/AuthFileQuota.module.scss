@@ -90,15 +90,17 @@ button.quotaMessageAction {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
 .quotaModel {
+  flex: 0 0 auto;
   min-width: 0;
   font-size: $quota-font-size;
   font-weight: 600;
   color: var(--text-secondary);
-  @include text-ellipsis;
+  overflow-wrap: anywhere;
 }
 
 /* Match the quota-page grouping without changing other providers' rows. */
@@ -144,12 +146,12 @@ button.quotaMessageAction {
 }
 
 .quotaReset {
-  color: var(--text-quaternary);
+  color: var(--text-secondary);
 }
 
 /* Compact host: same contract class as QuotaBody.module.scss, tighter gutter. */
 .quotaResetRelative {
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
 
   &::before {
     content: '·';

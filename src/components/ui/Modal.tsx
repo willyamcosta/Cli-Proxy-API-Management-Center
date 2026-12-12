@@ -70,6 +70,7 @@ export function Modal({
     let cancelled = false;
 
     if (open) {
+      if (isClosing) return;
       if (closeTimerRef.current !== null) {
         window.clearTimeout(closeTimerRef.current);
         closeTimerRef.current = null;
@@ -89,7 +90,7 @@ export function Modal({
     return () => {
       cancelled = true;
     };
-  }, [open, isVisible, startClose]);
+  }, [open, isVisible, isClosing, startClose]);
 
   const handleClose = useCallback(() => {
     startClose(true);

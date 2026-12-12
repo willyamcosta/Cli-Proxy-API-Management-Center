@@ -179,6 +179,8 @@
 
   .actions {
     justify-content: flex-start;
+    flex-wrap: wrap;
+    flex-shrink: 1;
   }
 }
 

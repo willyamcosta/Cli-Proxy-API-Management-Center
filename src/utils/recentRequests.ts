@@ -42,7 +42,7 @@ export type ApiKeyUsageResponse = Record<
 >;
 
 export const RECENT_REQUEST_BLOCK_COUNT = 20;
-const RECENT_REQUEST_BLOCK_DURATION_MS = 10 * 60 * 1000;
+export const RECENT_REQUEST_BLOCK_DURATION_MS = 10 * 60 * 1000;
 
 const toFiniteNumber = (value: unknown): number => {
   const numberValue = typeof value === 'number' ? value : Number(value);

@@ -1,6 +1,6 @@
 import { apiClient } from './client';
 
-const base = '/v0/management/codex-autologin';
+const base = '/v8/management/codex-autologin';
 const route = (path: string) => apiClient.pluginPath(`${base}${path}`);
 const accountQuery = (email: string) => `?email=${encodeURIComponent(email)}`;
 const challengeQuery = (id: string) => `?id=${encodeURIComponent(id)}`;
@@ -50,20 +50,33 @@ export interface ChallengeSnapshot {
   id: string;
   action: ChallengeAction;
   email: string;
+  workspace?: string;
+  target_auth_index?: string;
   state: 'running' | 'waiting' | 'done' | 'error' | 'cancelled';
-  prompt_type?: 'email' | 'new_password' | 'email_otp' | 'totp' | 'password' | 'account';
+  attempted_at?: string;
+  next_retry_at?: string;
+  prompt_type?: 'email' | 'new_password' | 'email_otp' | 'email_otp_resend' | 'totp' | 'password' | 'account' | 'phone_country' | 'phone_number' | 'phone_delivery' | 'phone_code';
+  prompt_message?: string;
   prompt_id?: number;
   error_code?: string;
+  error_message?: string;
   recovery_codes?: string[];
   credential?: string;
 }
 
+export const challengePromptAllowsEmpty = (prompt: ChallengeSnapshot['prompt_type']): boolean =>
+  prompt === 'email_otp_resend' || prompt === 'phone_delivery' || prompt === 'phone_number';
+
 export const codexAutologinApi = {
   accounts: () => apiClient.get<{ accounts: SavedCodexAccount[] }>(route('/accounts')),
+  recovery: () => apiClient.get<{
+    credentials: Record<string, ChallengeSnapshot>;
+    accounts: Record<string, ChallengeSnapshot>;
+  }>(route('/accounts/recovery')),
   status: (email: string) =>
     apiClient.get<CodexAccountStatus>(route(`/accounts/status${accountQuery(email)}`)),
   workspaces: (email: string) =>
-    apiClient.get<{ workspaces: CodexWorkspace[] }>(
+    apiClient.get<{ workspaces: CodexWorkspace[]; cached?: boolean }>(
       route(`/accounts/workspaces${accountQuery(email)}`)
     ),
   totp: (email: string) =>

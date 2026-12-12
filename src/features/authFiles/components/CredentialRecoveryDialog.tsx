@@ -13,7 +13,7 @@ import { CopyButton } from '@/features/oauth/components/CopyButton';
 import { DialogTitle } from '@/features/oauth/components/OAuthFlowDialog';
 import dialogStyles from '@/features/oauth/components/OAuthFlowDialog.module.scss';
 import { captureCredentialRecovery } from '@/services/api/credentialRecovery';
-import { codexAutologinApi } from '@/services/api/codexAutologin';
+import { codexAutologinApi, type CodexWorkspace } from '@/services/api/codexAutologin';
 import { pluginsApi } from '@/services/api';
 import { apiClient } from '@/services/api/client';
 import { codexCredentialWorkspaceID } from '@/features/oauth/codexAccountModel';
@@ -34,6 +34,7 @@ type Feedback = { tone: 'success' | 'error'; text: string };
  */
 type RecoveryProps = {
   file: AuthFileItem;
+  codexWorkspaces?: CodexWorkspace[];
   revision: number;
   onClose: () => void;
   onRefresh: () => void;
@@ -45,6 +46,8 @@ export function CredentialRecoveryDialog(props: RecoveryProps) {
     String(props.file.type ?? props.file.provider).toLowerCase() === 'codex' ? 'checking' : 'manual'
   );
   const workspaceID = codexCredentialWorkspaceID(props.file);
+  const workspace = props.codexWorkspaces?.find((item) => item.id === workspaceID);
+  const workspaceLabel = workspace?.name || workspace?.kind || workspaceID;
   const email = props.file.email ?? '';
   const authIndex = String(props.file.authIndex ?? '').trim();
   const [lookupRun, setLookupRun] = useState(0);
@@ -90,7 +93,9 @@ export function CredentialRecoveryDialog(props: RecoveryProps) {
   }
   if (method === 'autologin') {
     return <CodexAutologinRecoveryDialog
-      email={email} workspaceID={workspaceID} authIndex={authIndex} revision={props.revision}
+      email={email} workspaceID={workspaceID} workspaceLabel={workspaceLabel}
+      credentialName={props.file.name}
+      authIndex={authIndex} revision={props.revision}
       onClose={props.onClose} onRefresh={props.onRefresh}
     />;
   }

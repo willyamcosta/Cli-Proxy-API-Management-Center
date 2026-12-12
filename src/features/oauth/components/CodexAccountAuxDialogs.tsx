@@ -24,6 +24,7 @@ function DeleteAccountDialog(props: Props) {
       onClose={props.onDeleteCancel}
     >
       <p>{t('codex_accounts.delete_confirm', { email: props.deleteEmail })}</p>
+      <p>{t('codex_accounts.delete_keeps_credentials')}</p>
       {props.error && (
         <p className={styles.error} role="alert">
           {props.error}

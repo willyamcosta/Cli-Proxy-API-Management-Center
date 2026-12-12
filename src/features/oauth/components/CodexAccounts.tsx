@@ -1,112 +1,166 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
-import { authFilesApi, pluginsApi } from '@/services/api';
-import {
-  codexAutologinApi,
-  type ChallengeAction,
-  type ChallengeSnapshot,
-  type CodexWorkspace,
-  type SavedCodexAccount,
-} from '@/services/api/codexAutologin';
-import { apiClient } from '@/services/api/client';
-import type { AuthFileItem } from '@/types/authFile';
-import { fileNeedsRecoverySignIn } from '@/features/authFiles/recoveryValue';
+import { authFilesApi } from '@/services/api';
+import { codexAutologinApi, type ChallengeAction, type ChallengeSnapshot } from '@/services/api/codexAutologin';
 import { getErrorMessage } from '@/utils/helpers';
-import {
-  accountWorkspaces,
-  codexCredentialWorkspaceID,
-  type AccountDetails,
-} from '../codexAccountModel';
-import { CodexAccountCard } from './CodexAccountCard';
+import { accountWorkspaces, codexCredentialWorkspaceID, organizeCodexAccounts,
+  type VerificationTarget } from '../codexAccountModel';
+import { CodexActiveAccounts } from './CodexActiveAccounts';
+import { CodexPendingAccounts } from './CodexPendingAccounts';
+import { useCodexAccountCatalog } from './useCodexAccountCatalog';
 import { CodexAccountAuxDialogs } from './CodexAccountAuxDialogs';
-import { CodexOperationDialog, type AccountOperation } from './CodexOperationDialog';
-import { useTotpCountdown } from './useTotpCountdown';
+import { CodexOperationDialog, type AccountOperation, type QueueResult } from './CodexOperationDialog';
+import { useCodexAccountMaintenance } from './useCodexAccountMaintenance';
 import styles from './CodexAccounts.module.scss';
 
-export function CodexAccounts() {
+type WorkspaceTarget = { id: string; authIndex?: string };
+
+export function CodexAccounts({ onAvailabilityChange, addRequest = 0 }:
+  { onAvailabilityChange?: (available: boolean) => void; addRequest?: number }) {
   const { t } = useTranslation();
-  const [available, setAvailable] = useState(false);
-  const [accounts, setAccounts] = useState<SavedCodexAccount[]>([]);
-  const [details, setDetails] = useState<Record<string, AccountDetails>>({});
-  const [credentials, setCredentials] = useState<AuthFileItem[]>([]);
-  const [automatic, setAutomatic] = useState<Record<string, ChallengeSnapshot>>({});
-  const [updating, setUpdating] = useState('');
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const { available, accounts, details, credentials, setCredentials, background,
+    backgroundAccounts, quotas, loading, load } = useCodexAccountCatalog(setError, onAvailabilityChange);
   const [operation, setOperation] = useState<AccountOperation | null>(null);
   const [email, setEmail] = useState('');
   const [workspace, setWorkspace] = useState('');
   const [challenge, setChallenge] = useState<ChallengeSnapshot | null>(null);
   const [answer, setAnswer] = useState('');
   const [busy, setBusy] = useState(false);
-  const [deleteEmail, setDeleteEmail] = useState('');
-  const [totp, setTotp] = useTotpCountdown();
-  const revision = useRef(apiClient.getConnectionRevision());
-  const checked = useRef(new Set<string>());
-  const recoveryTried = useRef(new Set<string>());
-  const queuedWorkspaces = useRef<string[]>([]);
+  const { updating, deleteEmail, setDeleteEmail, totp, setTotp, remove, showTotp, toggleCredential } =
+    useCodexAccountMaintenance(t, setError, setBusy, setCredentials, load);
+  const [remainingAccounts, setRemainingAccounts] = useState(0);
+  const [queueTotal, setQueueTotal] = useState(0);
+  const [queueResult, setQueueResult] = useState<QueueResult | null>(null);
+  const [passwordCheck, setPasswordCheck] = useState<'checking' | 'saved' | 'not_saved' | 'unconfirmed' | null>(null);
+  const [pollRetry, setPollRetry] = useState(0);
+  const queuedWorkspaces = useRef<WorkspaceTarget[]>([]);
+  const queuedAccounts = useRef<VerificationTarget[]>([]);
+  const queueSize = useRef(0);
+  const queueCounts = useRef<QueueResult>({ completed: 0, skipped: 0, entries: [] });
+  const completedWorkspaceIDs = useRef(new Set<string>());
+  const workspaceResultDetails = useRef(new Map<string, { name: string; plan?: string }>());
+  const dialogRun = useRef(0);
+  const activeManualID = useRef('');
+  const attachedBackgroundID = useRef('');
+  const manualTargetAuthIndex = useRef('');
+  const manualFreshSession = useRef(false);
+  const completedChallengeIDs = useRef(new Set<string>());
 
-  const load = useCallback(async () => {
-    const current = apiClient.getConnectionRevision();
-    revision.current = current;
-    setLoading(true);
-    try {
-      const plugins = await pluginsApi.list();
-      if (revision.current !== current) return;
-      const enabled = plugins.plugins.some(
-        (plugin) => plugin.metadata?.name === 'codex-autologin' && plugin.effectiveEnabled
-      );
-      setAvailable(enabled);
-      if (!enabled) return;
-      const [result, credentialResult] = await Promise.all([
-        codexAutologinApi.accounts(),
-        authFilesApi.list(),
-      ]);
-      if (revision.current !== current) return;
-      setAccounts(result.accounts);
-      setCredentials(credentialResult.files);
-      setError('');
-      const entries = await Promise.all(
-        result.accounts.map(async (account): Promise<[string, AccountDetails]> => {
-          const [status, workspaces] = await Promise.allSettled([
-            codexAutologinApi.status(account.email),
-            account.has_auth_session
-              ? codexAutologinApi.workspaces(account.email)
-              : Promise.resolve({ workspaces: [] as CodexWorkspace[] }),
-          ]);
-          return [
-            account.email,
-            {
-              ...(status.status === 'fulfilled' ? { status: status.value } : { statusError: true }),
-              ...(workspaces.status === 'fulfilled'
-                ? { workspaces: workspaces.value.workspaces }
-                : { workspaceError: true }),
-            },
-          ];
-        })
-      );
-      if (revision.current === current) setDetails(Object.fromEntries(entries));
-    } catch (cause) {
-      if (revision.current === current)
-        setError(getErrorMessage(cause, t('codex_accounts.load_error')));
-    } finally {
-      if (revision.current === current) setLoading(false);
+  const beginVerification = useCallback(async (target: VerificationTarget, run: number) => {
+    const snapshot = target.snapshot?.state === 'waiting' ? target.snapshot : undefined;
+    const action = target.workspace ? 'login' : snapshot?.action === 'login' ? 'login' : 'repair';
+    setOperation(action);
+    setEmail(target.email);
+    setWorkspace(target.workspace || '');
+    attachedBackgroundID.current = snapshot?.id || '';
+    manualTargetAuthIndex.current = target.authIndex || '';
+    const known = details[target.email]?.workspaces?.find((item) => item.id === target.workspace);
+    if (known && target.workspace) workspaceResultDetails.current.set(target.workspace, {
+      name: known.name || known.kind || target.workspace, plan: known.plan_type,
+    });
+    setChallenge(null);
+    setAnswer('');
+    setError('');
+    if (snapshot) {
+      setChallenge(snapshot);
+      return;
     }
-  }, [t]);
+    try {
+      const next = await codexAutologinApi.start({
+        action: target.workspace ? 'login' : 'add',
+        email: target.email,
+        workspace: target.workspace,
+        target_auth_index: target.authIndex,
+        fresh_session: target.snapshot?.error_code === 'session_rejected',
+      });
+      if (run !== dialogRun.current) {
+        void codexAutologinApi.cancel(next.id);
+        return;
+      }
+      setChallenge(next);
+    } catch (cause) {
+      if (run === dialogRun.current)
+        setError(getErrorMessage(cause, t('codex_accounts.challenge_error')));
+    }
+  }, [details, t]);
+
+  const continueQueuedAccount = useCallback(async (
+    run: number, outcome: 'completed' | 'skipped'
+  ): Promise<boolean> => {
+    queuedWorkspaces.current = [];
+    if (queueSize.current || completedWorkspaceIDs.current.size) {
+      queueCounts.current[outcome] += 1;
+      const ids = [...completedWorkspaceIDs.current];
+      queueCounts.current.entries.push({ email, outcome, workspaces: ids.length,
+        workspaceDetails: ids.map((id) => workspaceResultDetails.current.get(id) || { name: id }),
+      });
+    }
+    completedWorkspaceIDs.current.clear();
+    workspaceResultDetails.current.clear();
+    const next = queuedAccounts.current.shift();
+    if (!next) {
+      if (queueCounts.current.entries.length)
+        setQueueResult({ ...queueCounts.current, entries: [...queueCounts.current.entries] });
+      return false;
+    }
+    setRemainingAccounts(queuedAccounts.current.length);
+    await beginVerification(next, run);
+    return true;
+  }, [beginVerification, email]);
 
   const finishChallenge = useCallback(
-    async (next: ChallengeSnapshot) => {
+    async (next: ChallengeSnapshot, run: number) => {
+      if (run !== dialogRun.current) {
+        if (next.state === 'running' || next.state === 'waiting') void codexAutologinApi.cancel(next.id);
+        return;
+      }
       if (next.state !== 'done') {
         setChallenge(next);
         return;
       }
-      if (operation === 'add') {
-        let targets: string[];
+      if (completedChallengeIDs.current.has(next.id)) return;
+      completedChallengeIDs.current.add(next.id);
+      if (operation === 'save_password') {
+        let result: 'saved' | 'not_saved' | 'unconfirmed';
+        try {
+          const saved = await codexAutologinApi.accounts();
+          if (run !== dialogRun.current) return;
+          result = saved.accounts.some((account) => account.email.toLowerCase() === email.toLowerCase() &&
+            account.has_password) ? 'saved' : 'not_saved';
+        } catch {
+          result = 'unconfirmed';
+        }
+        setChallenge(next);
+        await load();
+        if (run === dialogRun.current) setPasswordCheck(result);
+        return;
+      }
+      if (operation === 'add' || operation === 'repair' || operation === 'password' ||
+        operation === 'enroll') {
+        let targets: WorkspaceTarget[];
         try {
           const discovered = await codexAutologinApi.workspaces(email);
-          targets = discovered.workspaces.map((item) => item.id).filter(Boolean);
-          if (!targets.length) throw new Error(t('codex_accounts.workspace_discovery_failed'));
+          if (run !== dialogRun.current) return;
+          if (!discovered.workspaces.length) throw new Error(t('codex_accounts.workspace_discovery_failed'));
+          for (const item of discovered.workspaces) workspaceResultDetails.current.set(item.id, {
+            name: item.name || item.kind || item.id, plan: item.plan_type,
+          });
+          targets = discovered.workspaces.map((item): WorkspaceTarget | null => {
+            const existing = credentials.find((file) =>
+              file.email?.toLowerCase() === email.toLowerCase() &&
+              codexCredentialWorkspaceID(file) === item.id
+            );
+            if (!item.id || existing?.disabled) return null;
+            return { id: item.id, authIndex: existing?.authIndex ? String(existing.authIndex) : undefined };
+          }).filter((item): item is WorkspaceTarget => item !== null);
+          if (!targets.length) {
+            setChallenge(next);
+            void continueQueuedAccount(run, 'completed');
+            void load();
+            return;
+          }
         } catch {
           setError(t('codex_accounts.workspace_discovery_failed'));
           setChallenge(next);
@@ -115,10 +169,14 @@ export function CodexAccounts() {
         }
         queuedWorkspaces.current = targets.slice(1);
         setOperation('login');
+        setWorkspace(targets[0].id);
+        manualTargetAuthIndex.current = targets[0].authIndex || '';
         try {
-          setChallenge(
-            await codexAutologinApi.start({ action: 'login', email, workspace: targets[0] })
-          );
+          const first = await codexAutologinApi.start({ action: 'login', email, workspace: targets[0].id,
+            ...(targets[0].authIndex ? { target_auth_index: targets[0].authIndex } : {}),
+          });
+          if (run !== dialogRun.current) { void codexAutologinApi.cancel(first.id); return; }
+          setChallenge(first);
         } catch (cause) {
           setError(getErrorMessage(cause, t('codex_accounts.challenge_error')));
           setChallenge(next);
@@ -127,13 +185,18 @@ export function CodexAccounts() {
         return;
       }
       if (operation === 'login' && queuedWorkspaces.current.length) {
+        if (workspace) completedWorkspaceIDs.current.add(workspace);
         const target = queuedWorkspaces.current[0];
+        setWorkspace(target.id);
+        manualTargetAuthIndex.current = target.authIndex || '';
         try {
           const following = await codexAutologinApi.start({
             action: 'login',
             email,
-            workspace: target,
+            workspace: target.id,
+            ...(target.authIndex ? { target_auth_index: target.authIndex } : {}),
           });
+          if (run !== dialogRun.current) { void codexAutologinApi.cancel(following.id); return; }
           queuedWorkspaces.current.shift();
           setChallenge(following);
         } catch (cause) {
@@ -143,280 +206,247 @@ export function CodexAccounts() {
         }
         return;
       }
+      if (operation === 'login' && workspace) completedWorkspaceIDs.current.add(workspace);
+      if (await continueQueuedAccount(run, 'completed')) {
+        void load();
+        return;
+      }
       setChallenge(next);
       void load();
     },
-    [email, load, operation, t]
+    [continueQueuedAccount, credentials, email, load, operation, t, workspace]
   );
 
-  useEffect(() => {
-    void load();
-    return () => {
-      revision.current = -1;
-    };
-  }, [load]);
+  useEffect(() => () => {
+    dialogRun.current += 1;
+    if (activeManualID.current && activeManualID.current !== attachedBackgroundID.current)
+      void codexAutologinApi.cancel(activeManualID.current);
+  }, []);
 
   useEffect(() => {
-    if (loading || !available) return;
-    const currentRevision = revision.current;
-    for (const account of accounts) {
-      if (['running', 'waiting'].includes(automatic[account.email]?.state ?? '')) continue;
-      if (details[account.email]?.status?.active) {
-        const expired = accountWorkspaces(
-          account,
-          details[account.email]?.workspaces,
-          credentials
-        ).find(
-          (item) =>
-            item.credential &&
-            codexCredentialWorkspaceID(item.credential) &&
-            String(item.credential.authIndex ?? '').trim() &&
-            fileNeedsRecoverySignIn(item.credential)
-        );
-        if (!expired?.credential) continue;
-        const key = `${account.email}:${expired.credential.name}`;
-        if (recoveryTried.current.has(key)) continue;
-        recoveryTried.current.add(key);
-        void codexAutologinApi
-          .start({
-            action: 'login',
-            email: account.email,
-            workspace: expired.id,
-            fresh_session: true,
-            target_auth_index: String(expired.credential.authIndex),
-          })
-          .then((next) => {
-            if (currentRevision === revision.current)
-              setAutomatic((current) => ({ ...current, [account.email]: next }));
-            else void codexAutologinApi.cancel(next.id);
-          })
-          .catch(() => {
-            if (currentRevision !== revision.current) return;
-            setAutomatic((current) => ({
-              ...current,
-              [account.email]: {
-                id: '',
-                action: 'login',
-                email: account.email,
-                state: 'error',
-                error_code: 'credential_refresh_failed',
-              },
-            }));
-          });
-        continue;
-      }
-      if (checked.current.has(account.email)) continue;
-      checked.current.add(account.email);
-      void codexAutologinApi
-        .start({ action: 'status', email: account.email })
-        .then((next) => {
-          if (currentRevision === revision.current)
-            setAutomatic((current) => ({ ...current, [account.email]: next }));
-          else void codexAutologinApi.cancel(next.id);
-        })
-        .catch(() => {
-          if (currentRevision !== revision.current) return;
-          setAutomatic((current) => ({
-            ...current,
-            [account.email]: {
-              id: '',
-              action: 'status',
-              email: account.email,
-              state: 'error',
-              error_code: 'status_check_failed',
-            },
-          }));
-        });
-    }
-  }, [accounts, automatic, available, credentials, details, loading]);
+    if (challenge?.state === 'done' && !completedChallengeIDs.current.has(challenge.id))
+      void finishChallenge(challenge, dialogRun.current);
+  }, [challenge, finishChallenge]);
 
   useEffect(() => {
-    const running = Object.values(automatic).filter((item) => item.state === 'running');
-    if (!running.length) return;
-    const currentRevision = revision.current;
-    const timer = window.setTimeout(() => {
-      for (const item of running) {
-        void codexAutologinApi
-          .challenge(item.id)
-          .then((next) => {
-            if (currentRevision !== revision.current) return;
-            setAutomatic((current) => ({ ...current, [next.email]: next }));
-            if (next.state === 'done') void load();
-          })
-          .catch(() => {
-            if (currentRevision !== revision.current) return;
-            setAutomatic((current) => ({
-              ...current,
-              [item.email]: {
-                ...item,
-                state: 'error',
-                error_code:
-                  item.action === 'login' ? 'credential_refresh_failed' : 'status_check_failed',
-              },
-            }));
-          });
-      }
-    }, 750);
-    return () => window.clearTimeout(timer);
-  }, [automatic, load]);
+    activeManualID.current = challenge && (challenge.state === 'running' || challenge.state === 'waiting')
+      ? challenge.id : '';
+  }, [challenge]);
 
   useEffect(() => {
     if (!challenge || !['running', 'waiting'].includes(challenge.state)) return;
-    if (challenge.state === 'waiting') return;
+    const run = dialogRun.current;
     const timer = window.setTimeout(async () => {
       try {
         const next = await codexAutologinApi.challenge(challenge.id);
-        if (challenge.id === next.id) await finishChallenge(next);
+        if (run === dialogRun.current && challenge.id === next.id) {
+          setError('');
+          setPollRetry(0);
+          await finishChallenge(next, run);
+        }
       } catch (cause) {
-        setError(getErrorMessage(cause, t('codex_accounts.challenge_error')));
+        if (run === dialogRun.current) {
+          setError(getErrorMessage(cause, t('codex_accounts.challenge_error')));
+          setPollRetry((value) => value + 1);
+        }
       }
-    }, 750);
+    }, pollRetry ? 3000 : challenge.state === 'waiting' ? 3000 : 750);
     return () => window.clearTimeout(timer);
-  }, [challenge, finishChallenge, t]);
+  }, [challenge, finishChallenge, t, pollRetry]);
 
-  if (!available && !loading) return null;
-
-  const open = (next: AccountOperation, accountEmail = '', workspaceID = '') => {
+  const open = useCallback((next: AccountOperation, accountEmail = '', workspaceID = '') => {
+    dialogRun.current += 1;
+    attachedBackgroundID.current = '';
+    manualTargetAuthIndex.current = '';
+    manualFreshSession.current = false;
     setOperation(next);
     setEmail(accountEmail);
     setWorkspace(workspaceID);
     queuedWorkspaces.current = [];
+    queuedAccounts.current = [];
+    queueSize.current = 0;
+    queueCounts.current = { completed: 0, skipped: 0, entries: [] };
+    completedWorkspaceIDs.current.clear();
+    completedChallengeIDs.current.clear();
+    workspaceResultDetails.current.clear();
+    setQueueResult(null);
+    setPasswordCheck(next === 'save_password' ? 'checking' : null);
+    setRemainingAccounts(0);
+    setQueueTotal(0);
     setAnswer('');
     setChallenge(null);
     setError('');
-  };
+  }, []);
+
+  const handledAddRequest = useRef(0);
+  useEffect(() => {
+    if (addRequest <= handledAddRequest.current) return;
+    handledAddRequest.current = addRequest;
+    open('add');
+  }, [addRequest, open]);
 
   const close = () => {
-    if (challenge && ['running', 'waiting'].includes(challenge.state)) {
+    dialogRun.current += 1;
+    if (challenge && challenge.id !== attachedBackgroundID.current && ['running', 'waiting'].includes(challenge.state)) {
       void codexAutologinApi.cancel(challenge.id);
     }
     setOperation(null);
     queuedWorkspaces.current = [];
+    queuedAccounts.current = [];
+    queueSize.current = 0;
+    queueCounts.current = { completed: 0, skipped: 0, entries: [] };
+    completedWorkspaceIDs.current.clear();
+    completedChallengeIDs.current.clear();
+    workspaceResultDetails.current.clear();
+    setQueueResult(null);
+    setPasswordCheck(null);
+    setRemainingAccounts(0);
+    setQueueTotal(0);
     setChallenge(null);
+    activeManualID.current = '';
+    attachedBackgroundID.current = '';
+    manualTargetAuthIndex.current = '';
     setAnswer('');
     void load();
   };
 
-  const start = async () => {
-    if (!operation || !email.trim()) return;
+  const start = async (requestedOperation = operation, requestedEmail = email,
+    requestedWorkspace = workspace, preserveQueue = false, freshSession = false) => {
+    if (!requestedOperation || !requestedEmail.trim()) return;
+    const run = dialogRun.current;
     const action: ChallengeAction =
-      operation === 'enroll' || operation === 'password' ? 'add' : operation;
+      requestedOperation === 'enroll' || requestedOperation === 'password' ||
+      requestedOperation === 'repair' || requestedOperation === 'save_password'
+        ? 'add' : requestedOperation;
     setBusy(true);
+    if (requestedOperation === 'save_password') setPasswordCheck('checking');
     setError('');
     try {
-      let workspaceTargets = [workspace];
-      if (workspace === '__all__') {
-        const account = accounts.find((item) => item.email === email);
+      let workspaceTargets: WorkspaceTarget[] = [{ id: requestedWorkspace }];
+      if (requestedWorkspace === '__all__') {
+        const account = accounts.find((item) => item.email === requestedEmail);
         if (!account) throw new Error(t('codex_accounts.load_error'));
-        const visible = accountWorkspaces(account, details[email]?.workspaces, credentials);
+        const visible = accountWorkspaces(account, details[requestedEmail]?.workspaces, credentials);
         const disabled = visible.filter((item) => item.credential?.disabled);
         for (const item of disabled) {
           const file = item.credential;
           if (!file) continue;
           await authFilesApi.setStatus(file.name, false, String(file.authIndex ?? '') || undefined);
         }
-        workspaceTargets = visible.filter((item) => !item.credential).map((item) => item.id);
+        workspaceTargets = visible.filter((item) => !item.credential).map((item) => ({ id: item.id }));
         if (!workspaceTargets.length) {
           await load();
           setOperation(null);
           return;
         }
       }
-      queuedWorkspaces.current = action === 'login' ? workspaceTargets.slice(1) : [];
+      if (!preserveQueue) queuedWorkspaces.current = action === 'login' ? workspaceTargets.slice(1) : [];
+      if (action === 'login') setWorkspace(workspaceTargets[0]?.id || '');
+      for (const target of workspaceTargets) {
+        const known = details[requestedEmail]?.workspaces?.find((item) => item.id === target.id);
+        if (known) workspaceResultDetails.current.set(target.id, {
+          name: known.name || known.kind || target.id, plan: known.plan_type,
+        });
+      }
       const next = await codexAutologinApi.start({
         action,
-        email: email.trim(),
-        enable_2fa: operation === 'enroll',
-        add_password: operation === 'password',
-        workspace: workspaceTargets[0] || undefined,
+        email: requestedEmail.trim(),
+        enable_2fa: requestedOperation === 'enroll',
+        add_password: requestedOperation === 'password',
+        workspace: workspaceTargets[0]?.id || undefined,
+        fresh_session: freshSession,
+        ...(manualTargetAuthIndex.current ? {
+          target_auth_index: manualTargetAuthIndex.current,
+        } : {}),
       });
+      if (run !== dialogRun.current) { void codexAutologinApi.cancel(next.id); return; }
+      if (preserveQueue && queuedWorkspaces.current[0]?.id === workspaceTargets[0]?.id)
+        queuedWorkspaces.current.shift();
       setChallenge(next);
     } catch (cause) {
-      setError(getErrorMessage(cause, t('codex_accounts.challenge_error')));
+      if (run === dialogRun.current)
+        setError(getErrorMessage(cause, t('codex_accounts.challenge_error')));
     } finally {
-      setBusy(false);
+      if (run === dialogRun.current) setBusy(false);
     }
   };
 
-  const submitAnswer = async () => {
+  const submitAnswer = async (value = answer) => {
     if (!challenge?.prompt_id) return;
+    const run = dialogRun.current;
     setBusy(true);
     try {
-      const next = await codexAutologinApi.answer(challenge.id, challenge.prompt_id, answer);
+      const next = await codexAutologinApi.answer(challenge.id, challenge.prompt_id, value);
+      if (run !== dialogRun.current) { void codexAutologinApi.cancel(next.id); return; }
       setAnswer('');
-      await finishChallenge(next);
+      await finishChallenge(next, run);
     } catch (cause) {
-      setError(getErrorMessage(cause, t('codex_accounts.challenge_error')));
+      if (run === dialogRun.current)
+        setError(getErrorMessage(cause, t('codex_accounts.challenge_error')));
     } finally {
-      setBusy(false);
-    }
-  };
-
-  const remove = async () => {
-    if (!deleteEmail) return;
-    setBusy(true);
-    try {
-      await codexAutologinApi.remove(deleteEmail);
-      setDeleteEmail('');
-      await load();
-    } catch (cause) {
-      setError(getErrorMessage(cause, t('codex_accounts.delete_error')));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const showTotp = async (accountEmail: string) => {
-    setError('');
-    try {
-      const result = await codexAutologinApi.totp(accountEmail);
-      setTotp({ email: accountEmail, code: result.code, remaining: result.remaining_seconds });
-    } catch (cause) {
-      setError(getErrorMessage(cause, t('codex_accounts.totp_error')));
-    }
-  };
-
-  const toggleCredential = async (file: AuthFileItem) => {
-    setUpdating(file.name);
-    setError('');
-    try {
-      await authFilesApi.setStatus(
-        file.name,
-        !file.disabled,
-        String(file.authIndex ?? '') || undefined
-      );
-      await load();
-    } catch (cause) {
-      setError(getErrorMessage(cause, t('codex_accounts.activation_error')));
-    } finally {
-      setUpdating('');
+      if (run === dialogRun.current) setBusy(false);
     }
   };
 
   const workspaceChoices = details[email]?.workspaces ?? [];
+  const { orderedAccounts, pendingTargets, undiscoveredAccounts } = organizeCodexAccounts(
+    accounts, details, credentials, background, backgroundAccounts);
+  const selectPendingAccount = (accountEmail: string) => {
+    const snapshot = pendingTargets.find((target) =>
+      target.email === accountEmail && !target.workspace)?.snapshot;
+    if (snapshot?.state !== 'waiting') {
+      open('repair', accountEmail);
+      const fresh = snapshot?.error_code === 'session_rejected';
+      manualFreshSession.current = fresh;
+      void start('repair', accountEmail, '', false, fresh);
+      return;
+    }
+    dialogRun.current += 1;
+    attachedBackgroundID.current = snapshot.id;
+    manualTargetAuthIndex.current = '';
+    setOperation('repair');
+    setEmail(accountEmail);
+    setWorkspace('');
+    setAnswer('');
+    setError('');
+    setChallenge(snapshot);
+  };
+
+  const continueAll = () => {
+    const [first, ...remaining] = pendingTargets;
+    if (!first) return;
+    open('repair', first.email, first.workspace || '');
+    queuedAccounts.current = remaining;
+    queueSize.current = pendingTargets.length;
+    queueCounts.current = { completed: 0, skipped: 0, entries: [] };
+    completedWorkspaceIDs.current.clear();
+    setQueueResult(null);
+    setRemainingAccounts(remaining.length);
+    setQueueTotal(pendingTargets.length);
+    void beginVerification(first, dialogRun.current);
+  };
+  const skipVerification = () => {
+    if (challenge && (challenge.state === 'running' || challenge.state === 'waiting') &&
+      challenge.id !== attachedBackgroundID.current)
+      void codexAutologinApi.cancel(challenge.id);
+    dialogRun.current += 1;
+    queuedWorkspaces.current = [];
+    void continueQueuedAccount(dialogRun.current, 'skipped');
+  };
+
+  if (!available && !loading) return null;
 
   return (
     <section className={styles.section} aria-labelledby="codex-accounts-title">
       <div className={styles.heading}>
         <div>
-          <h2 id="codex-accounts-title">{t('codex_accounts.title')}</h2>
+          <h2 id="codex-accounts-title" tabIndex={-1}>{t('codex_accounts.title')}</h2>
           <p>{t('codex_accounts.description')}</p>
         </div>
         <div className={styles.actions}>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              checked.current.clear();
-              void load();
-            }}
-            disabled={loading}
-          >
-            {t('common.refresh')}
-          </Button>
-          <Button size="sm" onClick={() => open('add')}>
-            {t('codex_accounts.add')}
-          </Button>
+          {pendingTargets.length > 1 && <Button variant="secondary" size="sm" onClick={continueAll}>
+            {t('codex_accounts.continue_all', { count: pendingTargets.length })}
+          </Button>}
         </div>
       </div>
       {error && !operation && !deleteEmail && !totp && (
@@ -426,48 +456,45 @@ export function CodexAccounts() {
       )}
       {loading && !accounts.length ? <p>{t('common.loading')}</p> : null}
       {!loading && !accounts.length ? <p>{t('codex_accounts.empty')}</p> : null}
-      <div className={styles.list}>
-        {accounts.map((account) => (
-          <CodexAccountCard
-            key={account.email}
-            account={account}
-            details={details[account.email]}
-            workspaces={accountWorkspaces(account, details[account.email]?.workspaces, credentials)}
-            automatic={automatic[account.email]}
-            updating={updating}
-            onActivate={(id) => open('login', account.email, id)}
-            onActivateAll={() => open('login', account.email, '__all__')}
-            onToggle={(file) => void toggleCredential(file)}
-            onAnswer={() => {
-              setOperation(automatic[account.email]?.action === 'login' ? 'login' : 'status');
-              setEmail(account.email);
-              setChallenge(automatic[account.email]);
-              setAutomatic((current) => {
-                const next = { ...current };
-                delete next[account.email];
-                return next;
-              });
-            }}
-            onRetryCheck={() => {
-              checked.current.delete(account.email);
-              for (const key of recoveryTried.current) {
-                if (key.startsWith(`${account.email}:`)) recoveryTried.current.delete(key);
-              }
-              setAutomatic((current) => {
-                const next = { ...current };
-                delete next[account.email];
-                return next;
-              });
-              void load();
-            }}
-            onRepair={() => open('add', account.email)}
-            onPassword={() => open('password', account.email)}
-            onEnroll={() => open('enroll', account.email)}
-            onShowCode={() => void showTotp(account.email)}
-            onDelete={() => setDeleteEmail(account.email)}
-          />
-        ))}
-      </div>
+      {accounts.length > 0 && <div className={styles.list}>
+        <CodexActiveAccounts
+          accounts={orderedAccounts}
+          details={details}
+          credentials={credentials}
+          background={background}
+          backgroundAccounts={backgroundAccounts}
+          quotas={quotas}
+          updating={updating}
+          onStart={(next, accountEmail, workspaceID = '', targetAuthIndex = '', freshSession = false) => {
+            open(next, accountEmail, workspaceID);
+            manualTargetAuthIndex.current = targetAuthIndex;
+            void start(next, accountEmail, workspaceID, false, freshSession);
+          }}
+          onAttach={(accountEmail, snapshot, targetAuthIndex) => {
+            dialogRun.current += 1;
+            attachedBackgroundID.current = snapshot.id;
+            manualTargetAuthIndex.current = targetAuthIndex;
+            setOperation(snapshot.action === 'login' ? 'login'
+              : targetAuthIndex || snapshot.workspace ? 'status' : 'repair');
+            setEmail(accountEmail);
+            setWorkspace(snapshot.workspace || '');
+            setAnswer('');
+            setError('');
+            setChallenge(snapshot);
+          }}
+          onOpen={(next, accountEmail) => open(next, accountEmail)}
+          onToggle={(file) => void toggleCredential(file)}
+          onShowCode={(accountEmail) => void showTotp(accountEmail)}
+          onDelete={setDeleteEmail}
+        />
+        <CodexPendingAccounts
+          accounts={undiscoveredAccounts}
+          targets={pendingTargets}
+          onContinue={selectPendingAccount}
+          onPassword={(accountEmail) => open('password', accountEmail)}
+          onDelete={setDeleteEmail}
+        />
+      </div>}
       <CodexOperationDialog
         operation={operation}
         error={error}
@@ -477,12 +504,24 @@ export function CodexAccounts() {
         workspaceChoices={workspaceChoices}
         answer={answer}
         busy={busy}
+        remainingAccounts={remainingAccounts}
+        queueTotal={queueTotal}
+        queueResult={queueResult}
+        passwordCheck={passwordCheck}
+        onSkip={skipVerification}
+        onSetPassword={() => {
+          dialogRun.current += 1;
+          setOperation('password');
+          setChallenge(null);
+          setError('');
+        }}
         onClose={close}
         onEmailChange={setEmail}
-        onWorkspaceChange={setWorkspace}
         onAnswerChange={setAnswer}
-        onStart={() => void start()}
+        onStart={() => void start(operation, email, workspace, Boolean(challenge),
+          challenge?.error_code === 'session_rejected' || manualFreshSession.current)}
         onSubmitAnswer={() => void submitAnswer()}
+        onResendCode={() => void submitAnswer('')}
       />
       <CodexAccountAuxDialogs
         deleteEmail={deleteEmail}

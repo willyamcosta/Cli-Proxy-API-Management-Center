@@ -59,6 +59,8 @@ export function OAuthPage() {
   const [dialog, setDialog] = useState<DialogTarget | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [siwcOpen, setSiwcOpen] = useState(false);
+  const [codexPluginAvailable, setCodexPluginAvailable] = useState(false);
+  const [codexAddRequest, setCodexAddRequest] = useState(0);
   // 每次打开换新 key 重新挂载（全新选择与会话）；关闭后保持挂载，让退出动画走完
   const [siwcKey, setSiwcKey] = useState(0);
   const openSiwc = () => {
@@ -83,6 +85,7 @@ export function OAuthPage() {
         : t(card.label.key);
 
   const captionOf = (card: OAuthProviderCard) => {
+    if (card.id === 'codex' && codexPluginAvailable) return t('codex_accounts.add');
     if (card.kind === 'plugin') return t('auth_login.method_plugin');
     const method = t(
       card.flow === 'device' ? 'auth_login.method_device' : 'auth_login.method_browser'
@@ -120,6 +123,10 @@ export function OAuthPage() {
           : undefined;
 
   const openProvider = (card: OAuthProviderCard) => {
+    if (card.id === 'codex' && codexPluginAvailable) {
+      setCodexAddRequest((current) => current + 1);
+      return;
+    }
     focusedRef.current = card.id;
     setDialog({ kind: 'oauth', id: card.id });
     setDialogOpen(true);
@@ -180,6 +187,7 @@ export function OAuthPage() {
         status={status}
         statusLabel={tileStatusLabel(status)}
         onOpen={() => openProvider(card)}
+        opensDialog
       />
     );
   };
@@ -202,8 +210,6 @@ export function OAuthPage() {
         onChange={flows.setLoginProxy}
       />
 
-      <CodexAccounts />
-
       {/* 赞助商独占首行：一张品牌卡收拢两站入口，其余提供商在下方紧凑网格 */}
       {sponsorCards.length > 0 && (
         <SponsorCard
@@ -219,6 +225,9 @@ export function OAuthPage() {
         />
       )}
       <div className={styles.grid}>{regularCards.map(renderTile)}</div>
+
+      <CodexAccounts onAvailabilityChange={setCodexPluginAvailable}
+        addRequest={codexAddRequest} />
 
       <section className={styles.section} aria-labelledby={otherMethodsId}>
         <h2 className={styles.sectionLabel} id={otherMethodsId} data-reveal>
