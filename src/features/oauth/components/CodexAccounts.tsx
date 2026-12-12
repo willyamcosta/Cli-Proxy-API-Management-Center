@@ -460,6 +460,7 @@ export function CodexAccounts() {
               });
               void load();
             }}
+            onRepair={() => open('add', account.email)}
             onPassword={() => open('password', account.email)}
             onEnroll={() => open('enroll', account.email)}
             onShowCode={() => void showTotp(account.email)}

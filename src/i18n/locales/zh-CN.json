@@ -76,7 +76,7 @@
     "error_credential_target_mismatch": "This saved credential belongs to another account or workspace. Refresh the credential list.",
     "error_account_mismatch": "Sign-in returned a different account or workspace. No credential was changed.",
     "error_credential_save_failed": "Sign-in succeeded, but the proxy credential could not be saved.",
-    "error_status_check_failed": "Could not check or refresh this account. Try again.",
+    "error_status_check_failed": "Could not refresh this account automatically. Continue sign-in to verify it.",
     "error_credential_refresh_failed": "Could not refresh this credential. Try again or complete verification.",
     "error_helper_failed": "The account operation failed. No proxy credential was saved.",
     "error_network_timeout": "The sign-in request timed out. Check the connection and try again.",
