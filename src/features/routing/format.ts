@@ -7,6 +7,14 @@ export function formatRoutingDuration(t: TFunction, seconds: number): string {
   return t('routing.duration_hours', { count: Math.ceil(seconds / 3600) });
 }
 
+/** A rate-limit window length, in whole days when it is one (weekly), otherwise hours. */
+export function formatQuotaWindow(t: TFunction, minutes: number): string {
+  if (minutes >= 1440 && minutes % 1440 === 0) {
+    return t('routing.duration_days', { count: minutes / 1440 });
+  }
+  return t('routing.duration_hours', { count: Math.ceil(minutes / 60) });
+}
+
 export const SETTING_LABEL_KEYS: Record<keyof RoutingSettings, string> = {
   strategy: 'routing.strategy_label',
   sessionAffinity: 'routing.affinity_label',

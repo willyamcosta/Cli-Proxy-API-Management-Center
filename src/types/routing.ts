@@ -95,6 +95,26 @@ export interface RoutingMember {
   location: RoutingMemberLocation;
 }
 
+/** How quota-aware routing currently ranks one credential, from `/routing/quota-runway`. */
+export interface QuotaAwareRank {
+  /** Percentage points the deciding window is under (positive) or over an even pace. */
+  score: number;
+  decidingWindowMinutes: number | null;
+  belowFloor: boolean;
+  unavailable: boolean;
+  /** 1-based within its provider and priority tier; 0 when not ranked. */
+  rank: number;
+  /** New sessions rotate across the next picks of the serving tier. */
+  nextPick: boolean;
+}
+
+export interface QuotaAwareRanks {
+  /** Whether the running backend selects with quota-aware routing. */
+  active: boolean;
+  /** Keyed by credential file name. */
+  byName: Record<string, QuotaAwareRank>;
+}
+
 export interface RoutingSettings {
   strategy: RoutingStrategy;
   sessionAffinity: boolean;

@@ -1850,7 +1850,14 @@
     "unsaved_cancel": "Stay",
     "duration_seconds": "{{count}}s",
     "duration_minutes": "{{count}}m",
-    "duration_hours": "{{count}}h"
+    "duration_hours": "{{count}}h",
+    "duration_days": "{{count}}d",
+    "quota_rank": "#{{rank}} · {{score}}",
+    "quota_below_floor": "Under 3%",
+    "quota_below_floor_tip": "Under 3% left in a rate-limit window; skipped while another credential is available.",
+    "quota_score_tip": "Quota-aware score {{score}}, set by its {{window}} window",
+    "quota_score_fresh_tip": "Quota-aware score 0: no rate-limit window opened yet",
+    "quota_next_pick": "next pick for new sessions"
   },
   "plugin_management": {
     "title": "Plugins",

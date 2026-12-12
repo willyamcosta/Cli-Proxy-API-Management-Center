@@ -18,6 +18,7 @@ import {
   credentialWrites,
   readRoutingSettings,
 } from '../src/services/api/routing';
+import { normalizeQuotaAwareRanks } from '../src/services/api/quotaRanks';
 import type { AuthFileItem } from '../src/types/authFile';
 import type { RoutingBoard, RoutingModelCatalog } from '../src/types/routing';
 
@@ -439,5 +440,59 @@ describe('route preview', () => {
     const preview = resolveRoute(current, draft, catalog, null, 0);
     expect(preview.tiers[0].state).toBe('active');
     expect(preview.tiers[0].members[0].share).toBeNull();
+  });
+});
+
+describe('quota-aware ranks', () => {
+  test('keys ranks by credential file name and keeps only usable entries', () => {
+    const ranks = normalizeQuotaAwareRanks({
+      quota_aware_active: true,
+      credentials: [
+        {
+          name: 'expiring.json',
+          quota_aware: {
+            score: 83.9,
+            deciding_window_minutes: 300,
+            below_floor: false,
+            unavailable: false,
+            rank: 1,
+            next_pick: true,
+          },
+        },
+        {
+          name: 'exhausted.json',
+          quota_aware: { score: 0, below_floor: true, unavailable: false, rank: 0, next_pick: false },
+        },
+        { name: '', quota_aware: { score: 1, rank: 2 } },
+        { name: 'no-rank.json' },
+      ],
+    });
+
+    expect(ranks).toEqual({
+      active: true,
+      byName: {
+        'expiring.json': {
+          score: 83.9,
+          decidingWindowMinutes: 300,
+          belowFloor: false,
+          unavailable: false,
+          rank: 1,
+          nextPick: true,
+        },
+        'exhausted.json': {
+          score: 0,
+          decidingWindowMinutes: null,
+          belowFloor: true,
+          unavailable: false,
+          rank: 0,
+          nextPick: false,
+        },
+      },
+    });
+  });
+
+  test('treats a malformed response as no ranks', () => {
+    expect(normalizeQuotaAwareRanks(null)).toEqual({ active: false, byName: {} });
+    expect(normalizeQuotaAwareRanks({ credentials: 'nope' })).toEqual({ active: false, byName: {} });
   });
 });
