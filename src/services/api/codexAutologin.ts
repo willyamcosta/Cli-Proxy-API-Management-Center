@@ -18,6 +18,7 @@ export interface CodexAccountStatus {
   email: string;
   name?: string;
   active: boolean;
+  inactive_reason?: string;
   plan_type?: string;
   usage?: {
     rate_limit?: {
@@ -76,6 +77,7 @@ export const codexAutologinApi = {
     add_password?: boolean;
     workspace?: string;
     no_cache?: boolean;
+    fresh_session?: boolean;
   }) => apiClient.post<ChallengeSnapshot>(route('/challenges'), body),
   challenge: (id: string) =>
     apiClient.get<ChallengeSnapshot>(route(`/challenges${challengeQuery(id)}`)),

@@ -48,10 +48,14 @@
 }
 .account {
   display: grid;
-  gap: 14px;
+  gap: 12px;
   padding: 16px;
   border: 1px solid var(--border-color);
   border-radius: 10px;
+}
+.account > button {
+  justify-self: start;
+  width: auto;
 }
 .accountHeading h3 {
   overflow-wrap: anywhere;
@@ -59,6 +63,53 @@
 .plan {
   color: var(--text-secondary);
   text-transform: capitalize;
+}
+.summary,
+.workspaceMeta,
+.usage,
+.emptyWorkspaces {
+  color: var(--text-secondary);
+}
+.summary {
+  white-space: nowrap;
+}
+.workspaceList {
+  display: grid;
+  border-top: 1px solid var(--border-color);
+}
+.workspace {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border-color);
+}
+.workspace > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.workspace strong,
+.workspaceMeta {
+  overflow-wrap: anywhere;
+}
+.workspaceMeta {
+  font-size: 12px;
+}
+.usage,
+.emptyWorkspaces {
+  margin: 0;
+}
+.notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--viz-failure);
+}
+.more > .actions {
+  align-items: center;
 }
 .facts {
   display: grid;
@@ -99,5 +150,12 @@
   .heading,
   .accountHeading {
     flex-direction: column;
+  }
+  .workspace {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .account > button {
+    width: 100%;
   }
 }
