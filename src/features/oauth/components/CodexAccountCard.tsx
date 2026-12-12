@@ -17,6 +17,7 @@ type Props = {
   onToggle: (file: AuthFileItem) => void;
   onAnswer: () => void;
   onRetryCheck: () => void;
+  onRepair: () => void;
   onPassword: () => void;
   onEnroll: () => void;
   onShowCode: () => void;
@@ -29,6 +30,10 @@ export function CodexAccountCard(props: Props) {
   const checking = automatic?.state === 'running';
   const needsAnswer = automatic?.state === 'waiting';
   const failed = automatic?.state === 'error';
+  const repairStatus = failed && automatic?.action === 'status' && automatic.error_code !== 'network_timeout';
+  const failureCode = automatic?.action === 'status' &&
+    ['login_failed', 'helper_failed'].includes(automatic.error_code ?? '')
+    ? 'status_check_failed' : automatic?.error_code || 'helper_failed';
   const status = details?.status;
   const primary = status?.usage?.rate_limit?.primary_window;
   const secondary = status?.usage?.rate_limit?.secondary_window;
@@ -69,10 +74,12 @@ export function CodexAccountCard(props: Props) {
       {needsAnswer && <Button size="sm" onClick={props.onAnswer}>{t('codex_accounts.continue_sign_in')}</Button>}
       {failed && (
         <div className={styles.notice} role="alert">
-          <span>{t(`codex_accounts.error_${automatic.error_code || 'helper_failed'}`, {
+          <span>{t(`codex_accounts.error_${failureCode}`, {
             defaultValue: t('codex_accounts.error_helper_failed'),
           })}</span>
-          <Button size="sm" variant="secondary" onClick={props.onRetryCheck}>{t('codex_accounts.retry_check')}</Button>
+          <Button size="sm" variant="secondary" onClick={repairStatus ? props.onRepair : props.onRetryCheck}>
+            {t(repairStatus ? 'codex_accounts.continue_sign_in' : 'codex_accounts.retry_check')}
+          </Button>
         </div>
       )}
       {canRetry && (
