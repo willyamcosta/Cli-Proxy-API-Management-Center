@@ -1,0 +1,103 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  background: var(--bg-secondary);
+}
+
+.heading,
+.accountHeading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.heading h2,
+.accountHeading h3 {
+  margin: 0 0 5px;
+}
+.heading p,
+.accountHeading p {
+  margin: 0;
+  color: var(--text-secondary);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.more {
+  flex: 1 1 100%;
+}
+.more summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.more > .actions {
+  margin-top: 10px;
+}
+.list {
+  display: grid;
+  gap: 10px;
+}
+.account {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+}
+.accountHeading h3 {
+  overflow-wrap: anywhere;
+}
+.plan {
+  color: var(--text-secondary);
+  text-transform: capitalize;
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  gap: 8px 14px;
+  margin: 0;
+}
+.facts dt {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.facts dd {
+  margin: 3px 0 0;
+  overflow-wrap: anywhere;
+}
+.form {
+  display: grid;
+  gap: 14px;
+}
+.form form {
+  display: grid;
+  gap: 12px;
+}
+.selectLabel {
+  display: grid;
+  gap: 6px;
+}
+.error {
+  margin: 0;
+  color: var(--viz-failure);
+}
+.code {
+  font-size: 2rem;
+  letter-spacing: 0.15em;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 640px) {
+  .heading,
+  .accountHeading {
+    flex-direction: column;
+  }
+}

@@ -59,6 +59,11 @@ class ApiClient {
     return this.connectionRevision;
   }
 
+  /** Resolve a backend-declared plugin route outside the standard Management API prefix. */
+  pluginPath(path: string): string {
+    return new URL(path, this.apiBase).toString();
+  }
+
   /** Pin credentials and suppress response side effects after the owning connection changes. */
   captureConnection(isCurrent: () => boolean = () => true): ApiClient {
     const revision = this.connectionRevision;
