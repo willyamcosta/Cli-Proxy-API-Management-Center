@@ -1,6 +1,6 @@
 import { apiClient } from './client';
 
-const base = '/v8/management/codex-autologin';
+const base = '/v0/management/codex-autologin';
 const route = (path: string) => apiClient.pluginPath(`${base}${path}`);
 const accountQuery = (email: string) => `?email=${encodeURIComponent(email)}`;
 const challengeQuery = (id: string) => `?id=${encodeURIComponent(id)}`;
