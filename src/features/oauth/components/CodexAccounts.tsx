@@ -13,8 +13,9 @@ import {
 } from '@/services/api/codexAutologin';
 import { apiClient } from '@/services/api/client';
 import type { AuthFileItem } from '@/types/authFile';
+import { fileNeedsRecoverySignIn } from '@/features/authFiles/recoveryValue';
 import { getErrorMessage } from '@/utils/helpers';
-import { accountWorkspaces, type AccountDetails } from '../codexAccountModel';
+import { accountWorkspaces, codexCredentialWorkspaceID, type AccountDetails } from '../codexAccountModel';
 import { CodexAccountCard } from './CodexAccountCard';
 import styles from './CodexAccounts.module.scss';
 
@@ -40,6 +41,7 @@ export function CodexAccounts() {
   const [totp, setTotp] = useState<{ email: string; code: string; remaining: number } | null>(null);
   const revision = useRef(apiClient.getConnectionRevision());
   const checked = useRef(new Set<string>());
+  const recoveryTried = useRef(new Set<string>());
   const queuedWorkspaces = useRef<string[]>([]);
 
   const load = useCallback(async () => {
@@ -146,7 +148,34 @@ export function CodexAccounts() {
     if (loading || !available) return;
     const currentRevision = revision.current;
     for (const account of accounts) {
-      if (details[account.email]?.status?.active || checked.current.has(account.email)) continue;
+      if (['running', 'waiting'].includes(automatic[account.email]?.state ?? '')) continue;
+      if (details[account.email]?.status?.active) {
+        const expired = accountWorkspaces(account, details[account.email]?.workspaces, credentials)
+          .find((item) => item.credential && codexCredentialWorkspaceID(item.credential)
+            && String(item.credential.authIndex ?? '').trim()
+            && fileNeedsRecoverySignIn(item.credential));
+        if (!expired?.credential) continue;
+        const key = `${account.email}:${expired.credential.name}`;
+        if (recoveryTried.current.has(key)) continue;
+        recoveryTried.current.add(key);
+        void codexAutologinApi.start({ action: 'login', email: account.email,
+          workspace: expired.id, fresh_session: true,
+          target_auth_index: String(expired.credential.authIndex) })
+          .then((next) => {
+            if (currentRevision === revision.current)
+              setAutomatic((current) => ({ ...current, [account.email]: next }));
+            else void codexAutologinApi.cancel(next.id);
+          })
+          .catch(() => {
+            if (currentRevision !== revision.current) return;
+            setAutomatic((current) => ({ ...current, [account.email]: {
+              id: '', action: 'login', email: account.email,
+              state: 'error', error_code: 'credential_refresh_failed',
+            } }));
+          });
+        continue;
+      }
+      if (checked.current.has(account.email)) continue;
       checked.current.add(account.email);
       void codexAutologinApi.start({ action: 'status', email: account.email })
         .then((next) => {
@@ -163,7 +192,7 @@ export function CodexAccounts() {
           }));
         });
     }
-  }, [accounts, available, details, loading]);
+  }, [accounts, automatic, available, credentials, details, loading]);
 
   useEffect(() => {
     const running = Object.values(automatic).filter((item) => item.state === 'running');
@@ -180,7 +209,8 @@ export function CodexAccounts() {
           .catch(() => {
             if (currentRevision !== revision.current) return;
             setAutomatic((current) => ({ ...current, [item.email]: {
-              ...item, state: 'error', error_code: 'status_check_failed',
+              ...item, state: 'error', error_code: item.action === 'login'
+                ? 'credential_refresh_failed' : 'status_check_failed',
             } }));
           });
       }
@@ -371,7 +401,7 @@ export function CodexAccounts() {
             onActivateAll={() => open('login', account.email, '__all__')}
             onToggle={(file) => void toggleCredential(file)}
             onAnswer={() => {
-              setOperation('status');
+              setOperation(automatic[account.email]?.action === 'login' ? 'login' : 'status');
               setEmail(account.email);
               setChallenge(automatic[account.email]);
               setAutomatic((current) => {
@@ -382,6 +412,9 @@ export function CodexAccounts() {
             }}
             onRetryCheck={() => {
               checked.current.delete(account.email);
+              for (const key of recoveryTried.current) {
+                if (key.startsWith(`${account.email}:`)) recoveryTried.current.delete(key);
+              }
               setAutomatic((current) => {
                 const next = { ...current };
                 delete next[account.email];
