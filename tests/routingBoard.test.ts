@@ -97,6 +97,10 @@ describe('routing board reading', () => {
       maxRetryCredentials: 0,
     });
     expect(readRoutingSettings({ routing: { strategy: 'bogus' } }).strategy).toBe('round-robin');
+    // Shown as round-robin, saving the policy would silently replace quota-aware.
+    for (const raw of ['quota-aware', 'quotaaware', 'qa']) {
+      expect(readRoutingSettings({ routing: { strategy: raw } }).strategy).toBe('quota-aware');
+    }
   });
 
   test('expands groups with key overrides, compat providers and credentials', () => {
