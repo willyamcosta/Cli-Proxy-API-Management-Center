@@ -13,6 +13,7 @@ import { SponsorCard, type SponsorCardSite } from './components/SponsorCard';
 import { OAuthFlowDialog, type DialogHeading } from './components/OAuthFlowDialog';
 import { VertexImportDialog } from './components/VertexImportDialog';
 import { SiwcBindDialog } from './components/SiwcBindDialog';
+import { CodexAccounts } from './components/CodexAccounts';
 import {
   useOAuthFlows,
   usePluginOAuthProviders,
@@ -200,6 +201,8 @@ export function OAuthPage() {
         rejectedValue={flows.loginProxyRejected}
         onChange={flows.setLoginProxy}
       />
+
+      <CodexAccounts />
 
       {/* 赞助商独占首行：一张品牌卡收拢两站入口，其余提供商在下方紧凑网格 */}
       {sponsorCards.length > 0 && (
