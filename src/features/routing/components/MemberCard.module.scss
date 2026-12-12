@@ -142,6 +142,14 @@
   color: var(--viz-success);
 }
 
+.quotaRank {
+  flex-shrink: 0;
+  font-family: $font-mono;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
 .chip {
   flex-shrink: 0;
   padding: 2px 7px;

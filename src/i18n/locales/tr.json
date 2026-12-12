@@ -1849,7 +1849,14 @@
     "unsaved_cancel": "Kal",
     "duration_seconds": "{{count}} sn",
     "duration_minutes": "{{count}} dk",
-    "duration_hours": "{{count}} sa"
+    "duration_hours": "{{count}} sa",
+    "duration_days": "{{count}} g",
+    "quota_rank": "#{{rank}} · {{score}}",
+    "quota_below_floor": "%3'ün altında",
+    "quota_below_floor_tip": "Bir limit penceresinde %3'ten az kaldı; başka kimlik bilgisi varken atlanır.",
+    "quota_score_tip": "Kota duyarlı puan {{score}}, {{window}} penceresine göre",
+    "quota_score_fresh_tip": "Kota duyarlı puan 0: henüz açılmış limit penceresi yok",
+    "quota_next_pick": "yeni oturumlar için sıradaki seçim"
   },
   "plugin_management": {
     "title": "Eklentiler",

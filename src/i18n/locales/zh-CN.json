@@ -1842,7 +1842,14 @@
     "unsaved_cancel": "留下",
     "duration_seconds": "{{count}} 秒",
     "duration_minutes": "{{count}} 分钟",
-    "duration_hours": "{{count}} 小时"
+    "duration_hours": "{{count}} 小时",
+    "duration_days": "{{count}} 天",
+    "quota_rank": "#{{rank}} · {{score}}",
+    "quota_below_floor": "低于 3%",
+    "quota_below_floor_tip": "某个限额窗口剩余不足 3%；有其他可用凭证时会被跳过。",
+    "quota_score_tip": "额度感知得分 {{score}}，由 {{window}} 窗口决定",
+    "quota_score_fresh_tip": "额度感知得分 0：尚未开启任何限额窗口",
+    "quota_next_pick": "新会话的下一个选择"
   },
   "plugin_management": {
     "title": "插件",

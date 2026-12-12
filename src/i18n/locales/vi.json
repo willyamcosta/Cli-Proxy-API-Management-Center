@@ -1794,7 +1794,14 @@
     "unsaved_cancel": "Ở lại",
     "duration_seconds": "{{count}} giây",
     "duration_minutes": "{{count}} phút",
-    "duration_hours": "{{count}} giờ"
+    "duration_hours": "{{count}} giờ",
+    "duration_days": "{{count}} ngày",
+    "quota_rank": "#{{rank}} · {{score}}",
+    "quota_below_floor": "Dưới 3%",
+    "quota_below_floor_tip": "Một cửa sổ hạn mức còn dưới 3%; bị bỏ qua khi còn thông tin xác thực khác.",
+    "quota_score_tip": "Điểm theo hạn mức {{score}}, do cửa sổ {{window}} quyết định",
+    "quota_score_fresh_tip": "Điểm theo hạn mức 0: chưa mở cửa sổ hạn mức nào",
+    "quota_next_pick": "lựa chọn tiếp theo cho phiên mới"
   },
   "plugin_management": {
     "title": "Plugin",

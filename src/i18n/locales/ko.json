@@ -1849,7 +1849,14 @@
     "unsaved_cancel": "머무르기",
     "duration_seconds": "{{count}}초",
     "duration_minutes": "{{count}}분",
-    "duration_hours": "{{count}}시간"
+    "duration_hours": "{{count}}시간",
+    "duration_days": "{{count}}일",
+    "quota_rank": "#{{rank}} · {{score}}",
+    "quota_below_floor": "3% 미만",
+    "quota_below_floor_tip": "한 제한 구간의 남은 양이 3% 미만이라 다른 자격 증명이 있으면 건너뜁니다.",
+    "quota_score_tip": "할당량 인식 점수 {{score}}, {{window}} 구간 기준",
+    "quota_score_fresh_tip": "할당량 인식 점수 0: 아직 열린 제한 구간 없음",
+    "quota_next_pick": "새 세션의 다음 선택"
   },
   "plugin_management": {
     "title": "플러그인",

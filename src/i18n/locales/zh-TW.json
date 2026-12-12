@@ -1842,7 +1842,14 @@
     "unsaved_cancel": "留下",
     "duration_seconds": "{{count}} 秒",
     "duration_minutes": "{{count}} 分鐘",
-    "duration_hours": "{{count}} 小時"
+    "duration_hours": "{{count}} 小時",
+    "duration_days": "{{count}} 天",
+    "quota_rank": "#{{rank}} · {{score}}",
+    "quota_below_floor": "低於 3%",
+    "quota_below_floor_tip": "某個限額視窗剩餘不足 3%；有其他可用憑證時會被略過。",
+    "quota_score_tip": "額度感知分數 {{score}}，由 {{window}} 視窗決定",
+    "quota_score_fresh_tip": "額度感知分數 0：尚未開啟任何限額視窗",
+    "quota_next_pick": "新工作階段的下一個選擇"
   },
   "plugin_management": {
     "title": "插件",

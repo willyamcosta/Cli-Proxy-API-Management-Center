@@ -1863,7 +1863,14 @@
     "unsaved_cancel": "Остаться",
     "duration_seconds": "{{count}} с",
     "duration_minutes": "{{count}} мин",
-    "duration_hours": "{{count}} ч"
+    "duration_hours": "{{count}} ч",
+    "duration_days": "{{count}} д",
+    "quota_rank": "#{{rank}} · {{score}}",
+    "quota_below_floor": "Меньше 3%",
+    "quota_below_floor_tip": "В одном из окон лимита осталось меньше 3%; пропускается, пока доступны другие учётные данные.",
+    "quota_score_tip": "Оценка с учётом квот {{score}}, определяется окном {{window}}",
+    "quota_score_fresh_tip": "Оценка с учётом квот 0: ни одно окно лимита ещё не открыто",
+    "quota_next_pick": "следующий выбор для новых сессий"
   },
   "plugin_management": {
     "title": "Плагины",
