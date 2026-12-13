@@ -570,6 +570,7 @@ export function parseRoutingStrategy(raw: unknown): RoutingStrategy {
     return 'weighted-round-robin';
   }
   if (['fill-first', 'fillfirst', 'ff'].includes(normalized)) return 'fill-first';
+  if (['quota-aware', 'quotaaware', 'qa'].includes(normalized)) return 'quota-aware';
   return 'round-robin';
 }
 

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { InfoTip } from '@/components/ui/Tooltip';
 import type { ResolvedTheme } from '@/types';
 import type {
+  QuotaAwareRanks,
   RoutePreview,
   RouteTierState,
   RoutingDraft,
@@ -31,6 +32,8 @@ export interface TierLadderProps {
   nowMs: number;
   theme: ResolvedTheme;
   entryControl: ReactNode;
+  /** Present while quota-aware routing is selected. */
+  quotaRanks: QuotaAwareRanks | null;
   onMove: (key: string, target: RoutingDropTarget) => void;
   onStep: (key: string, direction: 'up' | 'down') => void;
   onEditWeights: (key: string) => void;
@@ -52,6 +55,7 @@ export function TierLadder({
   nowMs,
   theme,
   entryControl,
+  quotaRanks,
   onMove,
   onStep,
   onEditWeights,
@@ -190,6 +194,11 @@ export function TierLadder({
                     strategy={draft.settings.strategy}
                     weights={draft.weights[member.key] ?? []}
                     cooldownSeconds={activeCooldownSeconds(member, model, nowMs)}
+                    quotaRank={
+                      member.location.kind === 'credential'
+                        ? (quotaRanks?.byName[member.location.name] ?? null)
+                        : null
+                    }
                     theme={theme}
                     canMoveUp={!member.locked && canStepMember(tiers, member.key, 'up')}
                     canMoveDown={!member.locked && canStepMember(tiers, member.key, 'down')}
