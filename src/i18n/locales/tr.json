@@ -404,7 +404,8 @@
     "ws_auth_enable": "/ws/* için Kimlik Doğrulama İste",
     "routing_strategy_round_robin": "Round-Robin (Döngü)",
     "routing_strategy_weighted_round_robin": "Weighted-Round-Robin (Ağırlıklı Döngü)",
-    "routing_strategy_fill_first": "Fill-First (Önceliklendir)"
+    "routing_strategy_fill_first": "Fill-First (Önceliklendir)",
+    "routing_strategy_quota_aware": "quota-aware (süresi dolacak kotayı önce kullan)"
   },
   "auth_files": {
     "sync_catalog_button": "Model kataloğunu eşitle",
@@ -1721,6 +1722,7 @@
           "strategy_round_robin": "Round Robin",
           "strategy_weighted_round_robin": "Ağırlıklı Round Robin",
           "strategy_fill_first": "Fill First",
+          "strategy_quota_aware": "Kota Duyarlı",
           "session_affinity_ttl": "Oturum Yakınlığı TTL",
           "force_model_prefix": "Model Önekini Zorla",
           "force_model_prefix_desc": "Öneksiz Model İstekleri Yalnızca Öneki Olmayan Kimlik Bilgilerini Kullanır",
@@ -1999,9 +2001,11 @@
     "strategy_round_robin": "Döngüsel",
     "strategy_weighted_round_robin": "Ağırlıklı döngüsel",
     "strategy_fill_first": "Önce doldur",
+    "strategy_quota_aware": "Kota duyarlı",
     "strategy_round_robin_desc": "Katmandaki her kimlik sırayla istek alır.",
     "strategy_weighted_round_robin_desc": "İstekler katman içinde ağırlığa göre bölünür.",
     "strategy_fill_first_desc": "Bir kimlik kullanılamaz olana kadar her şeyi alır, sonra sıradakine geçilir.",
+    "strategy_quota_aware_desc": "İstekler, kotası kullanılmadan sıfırlanacak kimlik bilgisine gider; neredeyse tükenmiş olanlar atlanır.",
     "affinity_label": "Oturum bağlılığı",
     "affinity_desc": "Bir oturumun istekleri aynı kimliğe gider. Bir hatada oturumun başka kimliğe taşınıp taşınmayacağı Yapılandırma Paneli'ndeki yeniden bağlama ayarına bağlıdır.",
     "retry_label": "Yük devretme",
@@ -2033,7 +2037,14 @@
     "unsaved_cancel": "Kal",
     "duration_seconds": "{{count}} sn",
     "duration_minutes": "{{count}} dk",
-    "duration_hours": "{{count}} sa"
+    "duration_hours": "{{count}} sa",
+    "duration_days": "{{count}} g",
+    "quota_rank": "#{{rank}} · {{score}}",
+    "quota_below_floor": "%3'ün altında",
+    "quota_below_floor_tip": "Bir limit penceresinde %3'ten az kaldı; başka kimlik bilgisi varken atlanır.",
+    "quota_score_tip": "Kota duyarlı puan {{score}}, {{window}} penceresine göre",
+    "quota_score_fresh_tip": "Kota duyarlı puan 0: henüz açılmış limit penceresi yok",
+    "quota_next_pick": "yeni oturumlar için sıradaki seçim"
   },
   "plugin_management": {
     "title": "Eklentiler",

@@ -6,8 +6,13 @@ import { PROVIDER_LOGOS } from '@/features/providers/brandLogos';
 import type { ProviderBrand } from '@/features/providers/types';
 import { getAuthFileIcon } from '@/features/authFiles/constants';
 import type { ResolvedTheme } from '@/types';
-import type { RouteMember, RoutingMember, RoutingStrategy } from '@/types/routing';
-import { formatRoutingDuration } from '../format';
+import type {
+  QuotaAwareRank,
+  RouteMember,
+  RoutingMember,
+  RoutingStrategy,
+} from '@/types/routing';
+import { formatQuotaWindow, formatRoutingDuration } from '../format';
 import styles from './MemberCard.module.scss';
 
 const FAMILY_BRANDS: Record<string, ProviderBrand> = {
@@ -34,6 +39,8 @@ export interface MemberCardProps {
   strategy: RoutingStrategy;
   weights: readonly (number | null)[];
   cooldownSeconds: number;
+  /** Quota-aware rank of a credential, while that strategy is selected. */
+  quotaRank: QuotaAwareRank | null;
   theme: ResolvedTheme;
   canMoveUp: boolean;
   canMoveDown: boolean;
@@ -50,6 +57,7 @@ export function MemberCard({
   strategy,
   weights,
   cooldownSeconds,
+  quotaRank,
   theme,
   canMoveUp,
   canMoveDown,
@@ -151,10 +159,32 @@ export function MemberCard({
     singleWeight !== undefined &&
     state !== 'excluded';
   const muted = state === 'disabled' || state === 'ineligible';
+  const rank = strategy === 'quota-aware' && !quotaRank?.unavailable ? quotaRank : null;
+  const score = rank ? `${rank.score > 0 ? '+' : ''}${rank.score.toFixed(1)}` : '';
+  const rankLabel = !rank
+    ? null
+    : rank.belowFloor
+      ? t('routing.quota_below_floor')
+      : t('routing.quota_rank', { rank: rank.rank, score });
+  const rankTip = !rank
+    ? ''
+    : rank.belowFloor
+      ? t('routing.quota_below_floor_tip')
+      : [
+          rank.decidingWindowMinutes
+            ? t('routing.quota_score_tip', {
+                score,
+                window: formatQuotaWindow(t, rank.decidingWindowMinutes),
+              })
+            : t('routing.quota_score_fresh_tip'),
+          rank.nextPick ? t('routing.quota_next_pick') : '',
+        ]
+          .filter(Boolean)
+          .join(' · ');
 
   const className = [
     styles.card,
-    route?.share !== null && route?.share !== undefined ? styles.serving : '',
+    (route?.share !== null && route?.share !== undefined) || rank?.nextPick ? styles.serving : '',
     muted ? styles.muted : '',
     dragging ? styles.dragging : '',
     member.locked ? styles.locked : '',
@@ -167,6 +197,7 @@ export function MemberCard({
     member.detail,
     state === 'ineligible' ? t('routing.state_ineligible') : '',
     showNoRuntimeState ? t('routing.no_runtime_state') : '',
+    rankTip,
   ]
     .filter(Boolean)
     .join('\n');
@@ -226,6 +257,11 @@ export function MemberCard({
 
       {route?.share !== null && route?.share !== undefined ? (
         <span className={styles.share}>{t('routing.share', { share: route.share })}</span>
+      ) : null}
+      {rankLabel ? (
+        <span className={rank?.nextPick ? styles.share : styles.quotaRank} title={rankTip}>
+          {rankLabel}
+        </span>
       ) : null}
       {chip ? <span className={styles.chip}>{chip}</span> : null}
 

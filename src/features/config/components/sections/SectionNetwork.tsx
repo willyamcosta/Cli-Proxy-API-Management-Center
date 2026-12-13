@@ -50,6 +50,10 @@ export function SectionNetwork({
       value: 'fill-first',
       label: t('config_management.visual.sections.network.strategy_fill_first'),
     },
+    {
+      value: 'quota-aware',
+      label: t('config_management.visual.sections.network.strategy_quota_aware'),
+    },
   ];
 
   const rebindOnOptions: Array<{ value: RebindOn; label: string }> = [
